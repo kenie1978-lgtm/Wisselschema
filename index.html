@@ -57,6 +57,66 @@
       padding: 16px;
     }
 
+    /* Topbalk met hamburgermenu */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .header-logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      color: var(--primary-orange);
+      text-transform: uppercase;
+      flex: 1;
+    }
+    .hamburger-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid var(--card-border);
+      background: var(--card-bg);
+      color: #fff;
+      font-size: 20px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .hamburger-btn:active { transform: scale(0.96); }
+
+    /* Zijmenu / Drawer voor algemene instellingen */
+    .drawer-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 10000;
+      justify-content: flex-end;
+    }
+    .drawer-overlay.active { display: flex; }
+    .drawer-panel {
+      width: 100%;
+      max-width: 340px;
+      height: 100%;
+      background: var(--card-bg);
+      border-left: 1px solid var(--card-border);
+      padding: 20px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
     .screen {
       display: none;
       flex-direction: column;
@@ -66,19 +126,6 @@
 
     .screen.active {
       display: flex;
-    }
-
-    .header-logo {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      margin: 12px 0 16px;
-      font-size: 26px;
-      font-weight: 900;
-      letter-spacing: 1px;
-      color: var(--primary-orange);
-      text-transform: uppercase;
     }
 
     .safety-banner {
@@ -268,7 +315,7 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 14px;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
     .role-card {
       background: var(--card-bg);
@@ -517,73 +564,115 @@
 </head>
 <body>
 
+  <!-- HAMBURGERMENU / ALGEMENE INSTELLINGEN -->
+  <div id="menu-drawer" class="drawer-overlay" onclick="App.closeMenuIfBackdrop(event)">
+    <div class="drawer-panel">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <h3>⚙️ Algemene Instellingen</h3>
+        <button class="btn btn-outline btn-small" onclick="App.toggleMenuDrawer(false)">✕</button>
+      </div>
+
+      <p style="font-size:12px; color:var(--text-gray); line-height:1.4;">
+        Deze algemene limieten gelden voor het aanmaken en aansluiten bij spelkamers. Meerdere kamers kunnen onafhankelijk van elkaar draaien.
+      </p>
+
+      <div class="card" style="margin-bottom:0;">
+        <label style="font-size: 12px; color: var(--text-gray); display:block; margin-bottom:4px;">Max aantal jagers per spel:</label>
+        <input type="number" id="global-max-hunters" class="input-field compact-input" value="4" min="1" max="20" />
+
+        <label style="font-size: 12px; color: var(--text-gray); display:block; margin-bottom:4px;">Max aantal vluchters per spel:</label>
+        <input type="number" id="global-max-escapers" class="input-field compact-input" value="8" min="1" max="30" />
+
+        <div class="setting-row" style="margin-top:6px;">
+          <div>
+            <div class="setting-title">🔊 Geluid &amp; trillen</div>
+            <div class="setting-sub">Piepjes en trilmeldingen inschakelen</div>
+          </div>
+          <input type="checkbox" id="global-sound-enabled" class="toggle-switch" checked />
+        </div>
+
+        <button class="btn btn-green" style="margin-top:12px; padding:12px; font-size:14px;" onclick="App.saveGlobalSettings()">
+          💾 Opslaan
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div id="app-container">
 
-    <!-- SCHERM 1: START & DEELNAME -->
-    <div id="screen-start" class="screen active">
+    <!-- BOVENBALK MET HAMBURGERMENU -->
+    <div class="top-bar">
+      <div style="width:42px;"></div>
       <div class="header-logo">🏃 Jachtseizoen 🎯</div>
+      <button class="hamburger-btn" aria-label="Menu" onclick="App.toggleMenuDrawer(true)">☰</button>
+    </div>
 
+    <!-- SCHERM 1: NAAM KIEZEN, ROL KIEZEN & VERDER -->
+    <div id="screen-start" class="screen active">
       <div class="safety-banner">
         <span>⚠️</span>
         <span>Let op het verkeer! Niet rennen met je ogen vast op het scherm.</span>
       </div>
 
       <div id="start-status-message" class="caught-alert-banner"></div>
-
       <div id="start-scoreboard" class="scoreboard-box" style="display:none; margin-bottom: 16px;"></div>
 
       <div class="card">
-        <h3 style="margin-bottom: 8px;">Jouw Naam</h3>
-        <p style="font-size: 13px; color: var(--text-gray); margin-bottom: 10px;">
-          Hoe heet je tijdens dit spel?
-        </p>
+        <h3 style="margin-bottom: 8px;">1. Kies Jouw Naam</h3>
         <input type="text" id="player-name-input" class="input-field name-input" placeholder="Bijv. Bram of Lotte" maxlength="20" />
-      </div>
-      
-      <div class="card">
-        <h3 style="margin-bottom: 8px;">Nieuw Spel Maken</h3>
-        <p style="font-size: 13px; color: var(--text-gray); margin-bottom: 16px;">
-          Ben jij de spelleider? Maak een nieuwe spelkamer aan en nodig de buurt uit.
-        </p>
-        <button class="btn btn-orange" onclick="App.createGameRoom()">✨ Nieuwe Spelkamer Maken</button>
       </div>
 
       <div class="card">
-        <h3 style="margin-bottom: 8px;">Deelnemen aan Spel</h3>
-        <p style="font-size: 13px; color: var(--text-gray); margin-bottom: 12px;">
-          Vul de 4-cijferige spelcode in die je van de spelleider hebt gekregen:
+        <h3 style="margin-bottom: 8px;">2. Kies Jouw Rol</h3>
+        <p style="font-size: 12px; color: var(--text-gray); margin-bottom: 12px;">
+          Als <strong>Jager</strong> ben jij ook de spelleider en stel je het spel in. Als <strong>Vluchter</strong> vul je daarna de spelcode in.
         </p>
-        <input type="text" id="join-room-code" class="input-field" placeholder="1234" maxlength="4" />
-        
+
         <div class="role-grid">
-          <div class="role-card selected" id="role-choice-escaper" onclick="App.selectRole('escaper')">
-            <div class="role-icon">🏃</div>
-            <div class="role-title">Vluchter</div>
-            <div class="role-desc">Blijf uit handen, check afstand & ping timer!</div>
-          </div>
           <div class="role-card" id="role-choice-hunter" onclick="App.selectRole('hunter')">
             <div class="role-icon">🕵️</div>
             <div class="role-title">Jager</div>
-            <div class="role-desc">Volg de pings op de kaart en tik af!</div>
+            <div class="role-desc">Spelleider: stel spel in &amp; start de timer!</div>
+          </div>
+          <div class="role-card selected" id="role-choice-escaper" onclick="App.selectRole('escaper')">
+            <div class="role-icon">🏃</div>
+            <div class="role-title">Vluchter</div>
+            <div class="role-desc">Blijf uit handen met de spelcode van de jager!</div>
           </div>
         </div>
 
-        <button class="btn btn-green" onclick="App.joinGameRoom()">🚀 Doe Mee</button>
+        <!-- Jager (spelleider) gaat direct door naar spelinstellingen en krijgt de spelcode -->
+        <div id="hunter-flow-box" style="display:none;">
+          <button class="btn btn-orange" onclick="App.continueAsHunterHost()">
+            ⚙️ Naar Spelinstellingen (Als Jager / Spelleider)
+          </button>
+        </div>
+
+        <!-- Vluchter vult spelcode van de jager in en doet mee -->
+        <div id="escaper-flow-box">
+          <label style="font-size: 12px; color: var(--text-gray); display:block; margin-bottom:6px; text-align:center;">
+            3. Vul de 4-cijferige spelcode van de jager in:
+          </label>
+          <input type="text" id="join-room-code" class="input-field" placeholder="1234" maxlength="4" />
+          <button class="btn btn-green" onclick="App.joinGameRoom()">🚀 Doe Mee als Vluchter</button>
+        </div>
       </div>
 
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.0.9</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.0</div>
     </div>
 
-    <!-- SCHERM 2: SPELLEIDER / HOST INSTELLINGEN -->
+    <!-- SCHERM 2: JAGER / SPELLEIDER INSTELLINGEN & START -->
     <div id="screen-host" class="screen">
-      <div class="badge badge-orange">👑 Spelleider Paneel</div>
+      <div class="badge badge-orange">🕵️ Jager / Spelleider — Spelinstellingen</div>
       
       <div id="host-caught-banner" class="caught-alert-banner"></div>
 
       <div class="card" style="text-align: center;">
-        <div style="font-size: 13px; color: var(--text-gray);">Kamer Code:</div>
+        <div style="font-size: 13px; color: var(--text-gray);">Spelcode (geef deze aan de vluchters):</div>
         <div id="host-room-code-display" style="font-size: 42px; font-weight: 900; letter-spacing: 6px; color: var(--primary-orange);">----</div>
-        <p style="font-size: 13px; color: var(--text-gray); margin-top: 4px;">Deel deze code met alle spelers in de buurt.</p>
+        <p id="host-capacity-summary" style="font-size: 12px; color: var(--text-gray); margin-top: 6px;">
+          Max jagers: 4 · Max vluchters: 8
+        </p>
       </div>
 
       <div class="card">
@@ -656,7 +745,7 @@
           <input type="checkbox" id="cfg-allow-surrender" class="toggle-switch" checked />
         </div>
 
-        <button class="btn btn-green" onclick="App.startGameFromHost()" style="margin-top: 12px;">▶️ Start Spel (Start Voorsprong)</button>
+        <button class="btn btn-green" onclick="App.startGameFromHost()" style="margin-top: 12px;">▶️ Start Spel &amp; Ga naar Jagerskaart</button>
       </div>
 
       <button class="btn btn-red" onclick="App.stopGameByHost()" style="margin-bottom: 10px;">
@@ -664,7 +753,7 @@
       </button>
 
       <button class="btn btn-outline" onclick="App.showScreen('screen-start')" style="margin-top: auto;">⬅️ Terug naar start</button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.0.9</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.0</div>
     </div>
 
     <!-- SCHERM 3: VLUCHTER INTERFACE -->
@@ -750,7 +839,7 @@
         🛑 Noodstop / Spel Stoppen
       </button>
 
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.0.9</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.0</div>
     </div>
 
     <!-- SCHERM 4: JAGER INTERFACE (MET KAART & MEERDERE VLUCHTERS) -->
@@ -802,7 +891,7 @@
         🛑 Noodstop / Spel Stoppen
       </button>
 
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.0.9</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.0</div>
     </div>
 
     <!-- SCHERM 5: RESULTAAT / EINDE -->
@@ -817,7 +906,7 @@
         <button class="btn btn-orange" onclick="App.returnToStartScreen()">🔄 Terug naar Startscherm</button>
       </div>
 
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.0.9</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.0</div>
     </div>
 
   </div>
@@ -861,12 +950,16 @@
       defaultProximityMeters: 15,
       defaultZoneStartMeters: 600,
       defaultZoneEndMeters: 150,
-      defaultZoneShrinkMinutes: 5
+      defaultZoneShrinkMinutes: 5,
+      defaultMaxHunters: 4,
+      defaultMaxEscapers: 8
     };
 
     const SoundFx = {
       ctx: null,
+      enabled: true,
       getCtx() {
+        if (!this.enabled) return null;
         if (!this.ctx) {
           const AudioContext = window.AudioContext || window.webkitAudioContext;
           if (AudioContext) this.ctx = new AudioContext();
@@ -969,6 +1062,7 @@
       playerId: 'player_' + Math.random().toString(36).slice(2, 10),
       playerName: 'Speler',
       myRole: 'escaper',
+      isHostHunter: false,
       catchCode: Math.floor(1000 + Math.random() * 9000).toString(),
       gameDocUnsubscribe: null,
       escapersUnsubscribe: null,
@@ -981,6 +1075,11 @@
       focusedEscaperId: null,
       lastSeenPingTimes: {},
       zoneCenter: { lat: DEFAULT_SETTINGS.defaultStartLat, lng: DEFAULT_SETTINGS.defaultStartLng },
+      globalSettings: {
+        maxHunters: DEFAULT_SETTINGS.defaultMaxHunters,
+        maxEscapers: DEFAULT_SETTINGS.defaultMaxEscapers,
+        soundEnabled: true
+      },
       map: null,
       escaperMarkers: {},
       zoneCircle: null,
@@ -996,6 +1095,8 @@
 
       init() {
         document.getElementById('escaper-catch-code').innerText = this.catchCode;
+        this.syncGlobalSettingsInputs();
+        this.updateRoleFlowUI();
         this.startLiveHeartbeatClock();
 
         const shrinkToggle = document.getElementById('cfg-shrinking-zone');
@@ -1024,6 +1125,45 @@
         });
       },
 
+      toggleMenuDrawer(open) {
+        const drawer = document.getElementById('menu-drawer');
+        if (!drawer) return;
+        if (open) {
+          this.syncGlobalSettingsInputs();
+          drawer.classList.add('active');
+        } else {
+          drawer.classList.remove('active');
+        }
+      },
+
+      closeMenuIfBackdrop(event) {
+        if (event.target.id === 'menu-drawer') {
+          this.toggleMenuDrawer(false);
+        }
+      },
+
+      syncGlobalSettingsInputs() {
+        const maxH = document.getElementById('global-max-hunters');
+        const maxE = document.getElementById('global-max-escapers');
+        const snd = document.getElementById('global-sound-enabled');
+        if (maxH) maxH.value = this.globalSettings.maxHunters;
+        if (maxE) maxE.value = this.globalSettings.maxEscapers;
+        if (snd) snd.checked = this.globalSettings.soundEnabled;
+        const capLabel = document.getElementById('host-capacity-summary');
+        if (capLabel) {
+          capLabel.innerText = `Max jagers: ${this.globalSettings.maxHunters} · Max vluchters: ${this.globalSettings.maxEscapers}`;
+        }
+      },
+
+      saveGlobalSettings() {
+        this.globalSettings.maxHunters = Math.max(1, parseInt(document.getElementById('global-max-hunters').value) || DEFAULT_SETTINGS.defaultMaxHunters);
+        this.globalSettings.maxEscapers = Math.max(1, parseInt(document.getElementById('global-max-escapers').value) || DEFAULT_SETTINGS.defaultMaxEscapers);
+        this.globalSettings.soundEnabled = Boolean(document.getElementById('global-sound-enabled').checked);
+        SoundFx.enabled = this.globalSettings.soundEnabled;
+        this.syncGlobalSettingsInputs();
+        this.toggleMenuDrawer(false);
+      },
+
       getPlayerDocId() {
         return currentUid || this.playerId;
       },
@@ -1049,6 +1189,8 @@
           zoneShrinkMinutes: parseInt(document.getElementById('cfg-zone-shrink-mins')?.value) || DEFAULT_SETTINGS.defaultZoneShrinkMinutes,
           eliminationMode: document.getElementById('cfg-elimination-mode')?.checked ?? true,
           allowSurrender: document.getElementById('cfg-allow-surrender')?.checked ?? true,
+          maxHunters: this.globalSettings.maxHunters,
+          maxEscapers: this.globalSettings.maxEscapers,
           zoneCenter: this.zoneCenter
         };
       },
@@ -1114,32 +1256,33 @@
         this.myRole = role;
         document.getElementById('role-choice-escaper').classList.toggle('selected', role === 'escaper');
         document.getElementById('role-choice-hunter').classList.toggle('selected', role === 'hunter');
+        this.updateRoleFlowUI();
       },
 
-      async createGameRoom() {
+      updateRoleFlowUI() {
+        const hunterBox = document.getElementById('hunter-flow-box');
+        const escaperBox = document.getElementById('escaper-flow-box');
+        if (hunterBox) hunterBox.style.display = this.myRole === 'hunter' ? 'block' : 'none';
+        if (escaperBox) escaperBox.style.display = this.myRole === 'escaper' ? 'block' : 'none';
+      },
+
+      // Jager is spelleider: maakt een unieke kamer aan en gaat naar spelinstellingen met spelcode
+      async continueAsHunterHost() {
         SoundFx.getCtx();
         this.playerName = this.getEnteredPlayerName();
+        this.myRole = 'hunter';
+        this.isHostHunter = true;
+        this.syncGlobalSettingsInputs();
+
         const roomCode = Math.floor(1000 + Math.random() * 9000).toString();
         this.currentRoomCode = roomCode;
         document.getElementById('host-room-code-display').innerText = roomCode;
         this.showScreen('screen-host');
 
-        const headstartMin = parseInt(document.getElementById('cfg-headstart').value) || DEFAULT_SETTINGS.defaultHeadstartMinutes;
-        const durationMin = parseInt(document.getElementById('cfg-duration').value) || DEFAULT_SETTINGS.defaultTotalDurationMinutes;
-
         const settingsPayload = {
-          headstartMinutes: headstartMin,
-          totalDurationMinutes: durationMin,
-          normalPingIntervalSec: parseInt(document.getElementById('cfg-interval').value) || DEFAULT_SETTINGS.normalPingIntervalSec,
-          endgamePingIntervalSec: parseInt(document.getElementById('cfg-endgame-interval').value) || DEFAULT_SETTINGS.endgamePingIntervalSec,
-          proximityCatchEnabled: document.getElementById('cfg-proximity-catch').checked,
-          proximityMeters: parseInt(document.getElementById('cfg-proximity-meters').value) || DEFAULT_SETTINGS.defaultProximityMeters,
-          shrinkingZoneEnabled: document.getElementById('cfg-shrinking-zone').checked,
-          zoneStartMeters: parseInt(document.getElementById('cfg-zone-start-meters').value) || DEFAULT_SETTINGS.defaultZoneStartMeters,
-          zoneEndMeters: parseInt(document.getElementById('cfg-zone-end-meters').value) || DEFAULT_SETTINGS.defaultZoneEndMeters,
-          zoneShrinkMinutes: parseInt(document.getElementById('cfg-zone-shrink-mins').value) || DEFAULT_SETTINGS.defaultZoneShrinkMinutes,
-          eliminationMode: document.getElementById('cfg-elimination-mode').checked,
-          allowSurrender: document.getElementById('cfg-allow-surrender').checked,
+          ...this.getActiveSettings(),
+          maxHunters: this.globalSettings.maxHunters,
+          maxEscapers: this.globalSettings.maxEscapers,
           zoneCenter: this.zoneCenter
         };
 
@@ -1156,22 +1299,33 @@
             hostName: this.playerName,
             phase: 'waiting',
             catchCode: this.catchCode,
-            escaperName: this.playerName,
             scores: this.cachedGameData.scores,
             settings: settingsPayload
           });
+          await db.collection('games').doc(roomCode).collection('hunters').doc(this.getPlayerDocId()).set({
+            playerId: this.getPlayerDocId(),
+            playerName: this.playerName,
+            isHost: true,
+            joinedAt: Date.now()
+          }, { merge: true }).catch(() => {});
           this.listenToRoomCollections(roomCode);
+        } else {
+          this.huntersById[this.getPlayerDocId()] = {
+            playerId: this.getPlayerDocId(),
+            playerName: this.playerName,
+            isHost: true,
+            joinedAt: Date.now()
+          };
         }
       },
 
       async startGameFromHost() {
         SoundFx.sonarPing();
-        const headstartMin = parseInt(document.getElementById('cfg-headstart').value) || DEFAULT_SETTINGS.defaultHeadstartMinutes;
-        const durationMin = parseInt(document.getElementById('cfg-duration').value) || DEFAULT_SETTINGS.defaultTotalDurationMinutes;
+        this.requestWakeLock();
 
         const settingsPayload = {
-          headstartMinutes: headstartMin,
-          totalDurationMinutes: durationMin,
+          headstartMinutes: parseInt(document.getElementById('cfg-headstart').value) || DEFAULT_SETTINGS.defaultHeadstartMinutes,
+          totalDurationMinutes: parseInt(document.getElementById('cfg-duration').value) || DEFAULT_SETTINGS.defaultTotalDurationMinutes,
           normalPingIntervalSec: parseInt(document.getElementById('cfg-interval').value) || DEFAULT_SETTINGS.normalPingIntervalSec,
           endgamePingIntervalSec: parseInt(document.getElementById('cfg-endgame-interval').value) || DEFAULT_SETTINGS.endgamePingIntervalSec,
           proximityCatchEnabled: document.getElementById('cfg-proximity-catch').checked,
@@ -1182,12 +1336,14 @@
           zoneShrinkMinutes: parseInt(document.getElementById('cfg-zone-shrink-mins').value) || DEFAULT_SETTINGS.defaultZoneShrinkMinutes,
           eliminationMode: document.getElementById('cfg-elimination-mode').checked,
           allowSurrender: document.getElementById('cfg-allow-surrender').checked,
+          maxHunters: this.globalSettings.maxHunters,
+          maxEscapers: this.globalSettings.maxEscapers,
           zoneCenter: this.zoneCenter
         };
 
         const now = Date.now();
-        const headstartEndsAt = now + (headstartMin * 60 * 1000);
-        const gameEndsAt = headstartEndsAt + (durationMin * 60 * 1000);
+        const headstartEndsAt = now + (settingsPayload.headstartMinutes * 60 * 1000);
+        const gameEndsAt = headstartEndsAt + (settingsPayload.totalDurationMinutes * 60 * 1000);
 
         if (isFirebaseReady && db && this.currentRoomCode) {
           await db.collection('games').doc(this.currentRoomCode).update({
@@ -1208,7 +1364,11 @@
           };
         }
 
-        alert(`Spel gestart! De timers lopen nu gelijk op alle apparaten. Kamer code: ${this.currentRoomCode}`);
+        // Jager gaat direct door naar het jagersscherm en begint met peilen
+        this.myRole = 'hunter';
+        this.showScreen('screen-hunter');
+        this.startHunterLoop();
+        this.tickClocks();
       },
 
       async stopGameByHost() {
@@ -1225,15 +1385,6 @@
             uncaughtNames.push(name);
           }
         });
-
-        // Als de host zelf of een vluchter zonder subdoc meedeed als vluchter en niet getikt is
-        if (uncaughtNames.length === 0 && this.myRole === 'escaper') {
-          const me = this.escapersById[this.getPlayerDocId()];
-          if (!me || me.status !== 'caught') {
-            nextScores[this.playerName] = (nextScores[this.playerName] || 0) + 1;
-            uncaughtNames.push(this.playerName);
-          }
-        }
 
         this.playerScores = nextScores;
 
@@ -1295,38 +1446,48 @@
         this.currentRoomCode = code;
         this.nextPingTimeMs = 0;
 
-        if (this.myRole === 'escaper') {
-          document.getElementById('escaper-name-label').innerText = this.playerName;
-          this.showScreen('screen-escaper');
-          this.startEscaperLoop();
-
-          if (isFirebaseReady && db) {
-            await db.collection('games').doc(code).collection('escapers').doc(this.getPlayerDocId()).set({
-              playerId: this.getPlayerDocId(),
-              playerName: this.playerName,
-              catchCode: this.catchCode,
-              status: 'active',
-              joinedAt: Date.now()
-            }, { merge: true }).catch(() => {});
-          } else {
-            this.escapersById[this.getPlayerDocId()] = {
-              playerId: this.getPlayerDocId(),
-              playerName: this.playerName,
-              catchCode: this.catchCode,
-              status: 'active',
-              lat: DEFAULT_SETTINGS.defaultStartLat,
-              lng: DEFAULT_SETTINGS.defaultStartLng,
-              time: Date.now()
-            };
+        if (isFirebaseReady && db) {
+          const roomSnap = await db.collection('games').doc(code).get();
+          if (!roomSnap.exists) {
+            alert("Deze spelcode bestaat niet. Controleer de code van de spelleider.");
+            return;
           }
-        } else {
-          this.showScreen('screen-hunter');
-          this.startHunterLoop();
+          const roomData = roomSnap.data();
+          this.cachedGameData = roomData;
+          const maxEscapers = roomData?.settings?.maxEscapers || this.globalSettings.maxEscapers;
+          const escapersSnap = await db.collection('games').doc(code).collection('escapers').get();
+          const currentCount = escapersSnap.size;
+          const alreadyInside = escapersSnap.docs.some(d => d.id === this.getPlayerDocId());
+          if (!alreadyInside && currentCount >= maxEscapers) {
+            alert(`Dit spel zit vol (maximaal ${maxEscapers} vluchters).`);
+            return;
+          }
         }
 
+        this.myRole = 'escaper';
+        document.getElementById('escaper-name-label').innerText = this.playerName;
+        this.showScreen('screen-escaper');
+        this.startEscaperLoop();
+
         if (isFirebaseReady && db) {
+          await db.collection('games').doc(code).collection('escapers').doc(this.getPlayerDocId()).set({
+            playerId: this.getPlayerDocId(),
+            playerName: this.playerName,
+            catchCode: this.catchCode,
+            status: 'active',
+            joinedAt: Date.now()
+          }, { merge: true }).catch(() => {});
           this.listenToRoomCollections(code);
         } else {
+          this.escapersById[this.getPlayerDocId()] = {
+            playerId: this.getPlayerDocId(),
+            playerName: this.playerName,
+            catchCode: this.catchCode,
+            status: 'active',
+            lat: DEFAULT_SETTINGS.defaultStartLat,
+            lng: DEFAULT_SETTINGS.defaultStartLng,
+            time: Date.now()
+          };
           this.cachedGameData = {
             phase: 'waiting',
             escaperName: this.playerName,
