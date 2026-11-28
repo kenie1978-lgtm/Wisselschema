@@ -442,6 +442,26 @@
       display: block;
     }
 
+    .scoreboard-box {
+      background: #141821;
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: left;
+      margin-bottom: 20px;
+    }
+    .score-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 13px;
+    }
+    .score-item:last-child {
+      border-bottom: none;
+    }
+
     @keyframes popIn {
       from { transform: scale(0.95); opacity: 0; }
       to { transform: scale(1); opacity: 1; }
@@ -508,6 +528,10 @@
         <span>Let op het verkeer! Niet rennen met je ogen vast op het scherm.</span>
       </div>
 
+      <div id="start-status-message" class="caught-alert-banner"></div>
+
+      <div id="start-scoreboard" class="scoreboard-box" style="display:none; margin-bottom: 16px;"></div>
+
       <div class="card">
         <h3 style="margin-bottom: 8px;">Jouw Naam</h3>
         <p style="font-size: 13px; color: var(--text-gray); margin-bottom: 10px;">
@@ -547,7 +571,7 @@
         <button class="btn btn-green" onclick="App.joinGameRoom()">🚀 Doe Mee</button>
       </div>
 
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.0.7</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.0.9</div>
     </div>
 
     <!-- SCHERM 2: SPELLEIDER / HOST INSTELLINGEN -->
@@ -635,13 +659,17 @@
         <button class="btn btn-green" onclick="App.startGameFromHost()" style="margin-top: 12px;">▶️ Start Spel (Start Voorsprong)</button>
       </div>
 
+      <button class="btn btn-red" onclick="App.stopGameByHost()" style="margin-bottom: 10px;">
+        ⏹️ Stop Spel (Vluchters Winnen)
+      </button>
+
       <button class="btn btn-outline" onclick="App.showScreen('screen-start')" style="margin-top: auto;">⬅️ Terug naar start</button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.0.7</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.0.9</div>
     </div>
 
     <!-- SCHERM 3: VLUCHTER INTERFACE -->
     <div id="screen-escaper" class="screen">
-      <div id="escaper-status-badge" class="badge badge-orange">Voorsprong Loopt</div>
+      <div id="escaper-status-badge" class="badge badge-orange">Wachten op start spelleider</div>
 
       <div id="escaper-caught-banner" class="caught-alert-banner"></div>
       <div id="escaper-zone-alert" class="zone-alert-card"></div>
@@ -652,8 +680,8 @@
       </div>
 
       <div class="timer-container">
-        <div id="escaper-timer" class="timer-val">10:00</div>
-        <div id="escaper-timer-sub" class="timer-lbl">Voorsprong tot de jagers starten</div>
+        <div id="escaper-timer" class="timer-val">--:--</div>
+        <div id="escaper-timer-sub" class="timer-lbl">De spelleider start de timer</div>
       </div>
 
       <div class="ping-countdown-card">
@@ -662,10 +690,10 @@
             Volgende Locatie-Ping
           </div>
           <div id="escaper-next-ping-status" style="font-size: 12px; color: #fff;">
-            Jouw GPS wordt doorgestuurd over:
+            Begint zodra de jacht start
           </div>
         </div>
-        <div id="escaper-ping-timer" class="ping-countdown-val">03:00</div>
+        <div id="escaper-ping-timer" class="ping-countdown-val">--:--</div>
       </div>
 
       <div class="radar-box">
@@ -722,12 +750,12 @@
         🛑 Noodstop / Spel Stoppen
       </button>
 
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.0.7</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.0.9</div>
     </div>
 
     <!-- SCHERM 4: JAGER INTERFACE (MET KAART & MEERDERE VLUCHTERS) -->
     <div id="screen-hunter" class="screen">
-      <div id="hunter-status-badge" class="badge badge-blue">Wachtstand (Voorsprong)</div>
+      <div id="hunter-status-badge" class="badge badge-blue">Wachten op start spelleider</div>
 
       <div id="hunter-caught-banner" class="caught-alert-banner"></div>
       <div id="hunter-zone-alert" class="zone-alert-card"></div>
@@ -738,8 +766,8 @@
       </div>
       
       <div class="timer-container" style="margin-bottom: 10px;">
-        <div id="hunter-timer" class="timer-val">10:00</div>
-        <div id="hunter-timer-sub" class="timer-lbl">Wacht tot de voorsprong voorbij is</div>
+        <div id="hunter-timer" class="timer-val">--:--</div>
+        <div id="hunter-timer-sub" class="timer-lbl">Wacht tot de spelleider het spel start</div>
       </div>
 
       <div class="map-toolbar">
@@ -774,7 +802,7 @@
         🛑 Noodstop / Spel Stoppen
       </button>
 
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.0.7</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.0.9</div>
     </div>
 
     <!-- SCHERM 5: RESULTAAT / EINDE -->
@@ -782,13 +810,14 @@
       <div class="card" style="text-align: center; margin-top: 40px; padding: 32px 16px;">
         <div style="font-size: 64px; margin-bottom: 16px;">🏆</div>
         <h2 id="winner-title" style="margin-bottom: 10px;">Het Spel is Afgelopen!</h2>
-        <p id="winner-desc" style="color: var(--text-gray); font-size: 14px; margin-bottom: 24px;">
+        <p id="winner-desc" style="color: var(--text-gray); font-size: 14px; margin-bottom: 18px;">
           Bedankt voor het spelen van Jachtseizoen Buurt Game.
         </p>
-        <button class="btn btn-orange" onclick="location.reload()">🔄 Nieuw Spel Starten</button>
+        <div id="gameover-scoreboard" class="scoreboard-box"></div>
+        <button class="btn btn-orange" onclick="App.returnToStartScreen()">🔄 Terug naar Startscherm</button>
       </div>
 
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.0.7</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.0.9</div>
     </div>
 
   </div>
@@ -813,13 +842,13 @@
      * ===========================================================================
      */
     const firebaseConfig = {
-      apiKey: "AIzaSyD-VOORBEELD-Vervang-Met-Jouw-Eigen-ApiKey-1234567890",
-      authDomain: "jachtseizoen-buurt.firebaseapp.com",
-      projectId: "jachtseizoen-buurt",
-      storageBucket: "jachtseizoen-buurt.appspot.com",
-      messagingSenderId: "123456789012",
-      appId: "1:123456789012:web:abcdef1234567890"
-    };
+  apiKey: "AIzaSyAJfQVut1ps1YVZ-Qi3gnwWAMGZNHrOlBY",
+  authDomain: "jachtseizoen-de03d.firebaseapp.com",
+  projectId: "jachtseizoen-de03d",
+  storageBucket: "jachtseizoen-de03d.firebasestorage.app",
+  messagingSenderId: "205583761997",
+  appId: "1:205583761997:web:b193215eb556de543b9204"
+};
 
     const DEFAULT_SETTINGS = {
       defaultHeadstartMinutes: 10,
@@ -948,6 +977,7 @@
       cachedGameData: null,
       escapersById: {},
       huntersById: {},
+      playerScores: {},
       focusedEscaperId: null,
       lastSeenPingTimes: {},
       zoneCenter: { lat: DEFAULT_SETTINGS.defaultStartLat, lng: DEFAULT_SETTINGS.defaultStartLng },
@@ -959,7 +989,9 @@
       ghostModeActive: false,
       lastWarningBeepTime: 0,
       nextPingTimeMs: 0,
+      lastTriggeredPingCycle: -1,
       lastNotifiedCaughtTimestamp: null,
+      lastHandledStopTimestamp: null,
       nearbyEscaperCandidate: null,
 
       init() {
@@ -1056,6 +1088,28 @@
         }
       },
 
+      returnToStartScreen() {
+        this.showScreen('screen-start');
+        this.renderScoreboardBoxes();
+      },
+
+      renderScoreboardBoxes() {
+        const scores = this.cachedGameData?.scores || this.playerScores || {};
+        const entries = Object.entries(scores);
+        const html = entries.length === 0
+          ? '<div style="font-size:12px;color:var(--text-gray);">Nog geen punten behaald.</div>'
+          : `<div style="font-size:12px;font-weight:800;color:var(--primary-green);margin-bottom:6px;text-transform:uppercase;">🏅 Puntenoverzicht Vluchters</div>` +
+            entries.map(([name, pts]) => `<div class="score-item"><span>🏃 ${name}</span><strong>${pts} pt${pts === 1 ? '' : 'n'}</strong></div>`).join('');
+
+        ['start-scoreboard', 'gameover-scoreboard'].forEach(id => {
+          const box = document.getElementById(id);
+          if (box) {
+            box.innerHTML = html;
+            box.style.display = 'block';
+          }
+        });
+      },
+
       selectRole(role) {
         this.myRole = role;
         document.getElementById('role-choice-escaper').classList.toggle('selected', role === 'escaper');
@@ -1092,7 +1146,8 @@
         this.cachedGameData = {
           ...(this.cachedGameData || {}),
           phase: 'waiting',
-          settings: settingsPayload
+          settings: settingsPayload,
+          scores: this.cachedGameData?.scores || this.playerScores || {}
         };
 
         if (isFirebaseReady && db) {
@@ -1102,6 +1157,7 @@
             phase: 'waiting',
             catchCode: this.catchCode,
             escaperName: this.playerName,
+            scores: this.cachedGameData.scores,
             settings: settingsPayload
           });
           this.listenToRoomCollections(roomCode);
@@ -1136,6 +1192,7 @@
         if (isFirebaseReady && db && this.currentRoomCode) {
           await db.collection('games').doc(this.currentRoomCode).update({
             phase: 'headstart',
+            roundStartedAt: now,
             headstartEndsAt: headstartEndsAt,
             gameEndsAt: gameEndsAt,
             settings: settingsPayload
@@ -1143,13 +1200,86 @@
         } else {
           this.cachedGameData = {
             phase: 'headstart',
+            roundStartedAt: now,
             headstartEndsAt: headstartEndsAt,
             gameEndsAt: gameEndsAt,
-            settings: settingsPayload
+            settings: settingsPayload,
+            scores: this.playerScores
           };
         }
 
-        alert(`Spel gestart! Kamer code is: ${this.currentRoomCode}`);
+        alert(`Spel gestart! De timers lopen nu gelijk op alle apparaten. Kamer code: ${this.currentRoomCode}`);
+      },
+
+      async stopGameByHost() {
+        if (!confirm("Spel stoppen door de spelleider? De vluchters winnen en niet-getikte vluchters krijgen 1 punt.")) return;
+
+        const stopTimestamp = Date.now();
+        const nextScores = { ...(this.cachedGameData?.scores || this.playerScores || {}) };
+        const uncaughtNames = [];
+
+        Object.values(this.escapersById).forEach(esc => {
+          if (esc.status !== 'caught') {
+            const name = esc.playerName || 'Vluchter';
+            nextScores[name] = (nextScores[name] || 0) + 1;
+            uncaughtNames.push(name);
+          }
+        });
+
+        // Als de host zelf of een vluchter zonder subdoc meedeed als vluchter en niet getikt is
+        if (uncaughtNames.length === 0 && this.myRole === 'escaper') {
+          const me = this.escapersById[this.getPlayerDocId()];
+          if (!me || me.status !== 'caught') {
+            nextScores[this.playerName] = (nextScores[this.playerName] || 0) + 1;
+            uncaughtNames.push(this.playerName);
+          }
+        }
+
+        this.playerScores = nextScores;
+
+        const stopPayload = {
+          phase: 'stopped_by_host',
+          winner: 'escapers',
+          scores: nextScores,
+          hostStopEvent: {
+            at: stopTimestamp,
+            awardedTo: uncaughtNames
+          }
+        };
+
+        if (isFirebaseReady && db && this.currentRoomCode) {
+          await db.collection('games').doc(this.currentRoomCode).update(stopPayload).catch(() => {});
+        } else {
+          this.cachedGameData = { ...(this.cachedGameData || {}), ...stopPayload };
+          this.handleHostStop(this.cachedGameData);
+        }
+      },
+
+      handleHostStop(data) {
+        const stopTs = data.hostStopEvent?.at || 1;
+        if (this.lastHandledStopTimestamp === stopTs) return;
+        this.lastHandledStopTimestamp = stopTs;
+
+        if (data.scores) {
+          this.playerScores = { ...this.playerScores, ...data.scores };
+        }
+
+        const awarded = data.hostStopEvent?.awardedTo || [];
+        const pointsText = awarded.length > 0
+          ? ` Punten toegekend aan: ${awarded.join(', ')}.`
+          : ' Niet-getikte vluchters hebben een punt gekregen.';
+
+        SoundFx.victory();
+        this.showScreen('screen-start');
+        this.renderScoreboardBoxes();
+
+        const startBanner = document.getElementById('start-status-message');
+        if (startBanner) {
+          startBanner.innerText = `🛑 Het spel is gestopt door de spelleider! De vluchters hebben gewonnen.${pointsText}`;
+          startBanner.classList.add('active');
+        }
+
+        alert(`🛑 Het spel is gestopt door de spelleider! De vluchters hebben gewonnen.${pointsText}`);
       },
 
       async joinGameRoom() {
@@ -1163,6 +1293,7 @@
           return;
         }
         this.currentRoomCode = code;
+        this.nextPingTimeMs = 0;
 
         if (this.myRole === 'escaper') {
           document.getElementById('escaper-name-label').innerText = this.playerName;
@@ -1196,16 +1327,15 @@
         if (isFirebaseReady && db) {
           this.listenToRoomCollections(code);
         } else {
-          const now = Date.now();
           this.cachedGameData = {
-            phase: 'headstart',
-            headstartEndsAt: now + (10 * 60 * 1000),
-            gameEndsAt: now + (40 * 60 * 1000),
+            phase: 'waiting',
             escaperName: this.playerName,
-            settings: this.getActiveSettings()
+            settings: this.getActiveSettings(),
+            scores: this.playerScores
           };
         }
         this.applyRoleSettingsUI();
+        this.tickClocks();
       },
 
       applyRoleSettingsUI() {
@@ -1224,8 +1354,12 @@
         this.gameDocUnsubscribe = db.collection('games').doc(code).onSnapshot(doc => {
           if (!doc.exists) return;
           this.cachedGameData = doc.data();
+          if (this.cachedGameData.scores) {
+            this.playerScores = { ...this.playerScores, ...this.cachedGameData.scores };
+          }
           this.applyRoleSettingsUI();
           this.processGameData(this.cachedGameData);
+          this.tickClocks();
         });
 
         this.escapersUnsubscribe = db.collection('games').doc(code).collection('escapers').onSnapshot(snap => {
@@ -1442,6 +1576,11 @@
       processGameData(data) {
         if (!data) return;
 
+        if (data.phase === 'stopped_by_host') {
+          this.handleHostStop(data);
+          return;
+        }
+
         if (data.lastCaughtEvent && data.lastCaughtEvent.at !== this.lastNotifiedCaughtTimestamp) {
           this.lastNotifiedCaughtTimestamp = data.lastCaughtEvent.at;
           const caughtName = data.lastCaughtEvent.playerName || 'Een deelnemer';
@@ -1458,6 +1597,7 @@
         if (data.phase === 'finished') {
           SoundFx.victory();
           this.showScreen('screen-gameover');
+          this.renderScoreboardBoxes();
           if (data.winner === 'hunters') {
             const caughtName = data.lastCaughtEvent?.playerName || 'De vluchters';
             document.getElementById('winner-title').innerText = "🕵️ De Jagers Hebben Gewonnen!";
@@ -1496,88 +1636,106 @@
         }, 1000);
       },
 
-      tickClocks() {
-        this.updateZoneStatusAndVisuals();
-        if (!this.cachedGameData) return;
-        const data = this.cachedGameData;
-        const now = Date.now();
+      renderWaitingForHost() {
+        const escBadge = document.getElementById('escaper-status-badge');
+        const hntBadge = document.getElementById('hunter-status-badge');
+        const escSub = document.getElementById('escaper-timer-sub');
+        const hntSub = document.getElementById('hunter-timer-sub');
+        const pingTimerEl = document.getElementById('escaper-ping-timer');
+        const pingStatusEl = document.getElementById('escaper-next-ping-status');
 
-        if (data.phase === 'headstart' && data.headstartEndsAt) {
-          const remMs = data.headstartEndsAt - now;
+        if (escBadge) { escBadge.className = 'badge badge-blue'; escBadge.innerText = 'Wachten op start spelleider'; }
+        if (hntBadge) { hntBadge.className = 'badge badge-blue'; hntBadge.innerText = 'Wachten op start spelleider'; }
+        if (escSub) escSub.innerText = 'De timer start zodra de spelleider op Start klikt';
+        if (hntSub) hntSub.innerText = 'De timer start zodra de spelleider op Start klikt';
+        if (pingTimerEl) pingTimerEl.innerText = '--:--';
+        if (pingStatusEl) pingStatusEl.innerText = 'Begint zodra de jacht start';
 
-          if (remMs <= 0) {
-            data.phase = 'hunting';
-            this.updateBadgeTexts('hunting');
-            this.renderTimerDisplay(0);
-            SoundFx.sonarPing();
-
-            if (isFirebaseReady && db && this.currentRoomCode) {
-              db.collection('games').doc(this.currentRoomCode).update({ phase: 'hunting' }).catch(() => {});
-            }
-          } else {
-            this.updateBadgeTexts('headstart');
-            this.renderTimerDisplay(remMs);
-          }
-        } else if (data.phase === 'hunting' && data.gameEndsAt) {
-          const remMs = data.gameEndsAt - now;
-
-          if (remMs <= 0) {
-            data.phase = 'finished';
-            data.winner = 'escapers';
-            this.showScreen('screen-gameover');
-            SoundFx.victory();
-
-            if (isFirebaseReady && db && this.currentRoomCode) {
-              db.collection('games').doc(this.currentRoomCode).update({ phase: 'finished', winner: 'escapers' }).catch(() => {});
-            }
-          } else {
-            const isEndgame = remMs < (DEFAULT_SETTINGS.endgameThresholdMinutes * 60 * 1000);
-            this.updateBadgeTexts(isEndgame ? 'endgame' : 'hunting');
-            this.renderTimerDisplay(remMs);
-          }
-        }
-
-        if (this.myRole === 'escaper') {
-          this.tickEscaperPingCountdown(now);
-        }
+        ['escaper-timer', 'hunter-timer'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.innerText = '--:--';
+        });
       },
 
-      tickEscaperPingCountdown(now) {
-        const pingTimerEl = document.getElementById('escaper-ping-timer');
-        if (!pingTimerEl) return;
+      tickClocks() {
+        this.updateZoneStatusAndVisuals();
+        const data = this.cachedGameData;
 
-        if (this.cachedGameData && this.cachedGameData.phase === 'headstart') {
-          pingTimerEl.innerText = "--:--";
-          document.getElementById('escaper-next-ping-status').innerText = "Begint zodra voorsprong voorbij is";
+        if (!data || data.phase === 'waiting' || data.phase === 'stopped_by_host' || (!data.headstartEndsAt && !data.gameEndsAt)) {
+          this.renderWaitingForHost();
           return;
         }
 
-        document.getElementById('escaper-next-ping-status').innerText = "Jouw GPS wordt doorgestuurd over:";
+        const now = Date.now();
+        const headstartEnd = data.headstartEndsAt || 0;
+        const gameEnd = data.gameEndsAt || 0;
 
-        if (this.nextPingTimeMs === 0) {
-          this.scheduleNextPing(now);
+        if (now < headstartEnd) {
+          this.updateBadgeTexts('headstart');
+          this.renderTimerDisplay(headstartEnd - now);
+          if (this.myRole === 'escaper') {
+            const pingTimerEl = document.getElementById('escaper-ping-timer');
+            const pingStatusEl = document.getElementById('escaper-next-ping-status');
+            if (pingTimerEl) pingTimerEl.innerText = '--:--';
+            if (pingStatusEl) pingStatusEl.innerText = 'Begint zodra voorsprong voorbij is';
+          }
+          return;
         }
 
-        const remainingMs = this.nextPingTimeMs - now;
+        const remGameMs = Math.max(0, gameEnd - now);
+        const isEndgame = remGameMs < ((data.settings?.endgameThresholdMinutes || DEFAULT_SETTINGS.endgameThresholdMinutes) * 60 * 1000);
+        this.updateBadgeTexts(isEndgame ? 'endgame' : 'hunting');
+        this.renderTimerDisplay(remGameMs);
 
-        if (remainingMs <= 0) {
-          this.forceEscaperPingNow();
-          this.scheduleNextPing(now);
-        } else {
-          const totalSec = Math.floor(remainingMs / 1000);
-          const mins = Math.floor(totalSec / 60);
-          const secs = totalSec % 60;
-          pingTimerEl.innerText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        if (remGameMs <= 0 && data.phase !== 'finished') {
+          data.phase = 'finished';
+          data.winner = 'escapers';
+          this.showScreen('screen-gameover');
+          this.renderScoreboardBoxes();
+          SoundFx.victory();
+          if (isFirebaseReady && db && this.currentRoomCode) {
+            db.collection('games').doc(this.currentRoomCode).update({ phase: 'finished', winner: 'escapers' }).catch(() => {});
+          }
+          return;
+        }
+
+        if (this.myRole === 'escaper') {
+          this.tickEscaperPingCountdown(now, headstartEnd, isEndgame);
         }
       },
 
-      scheduleNextPing(baseTimeMs) {
-        const isEndgame = this.cachedGameData && this.cachedGameData.phase === 'endgame';
-        const intervalSec = isEndgame 
+      tickEscaperPingCountdown(now, huntStartMs, isEndgame) {
+        const pingTimerEl = document.getElementById('escaper-ping-timer');
+        const pingStatusEl = document.getElementById('escaper-next-ping-status');
+        if (!pingTimerEl) return;
+
+        const intervalSec = isEndgame
           ? (this.cachedGameData?.settings?.endgamePingIntervalSec || DEFAULT_SETTINGS.endgamePingIntervalSec)
           : (this.cachedGameData?.settings?.normalPingIntervalSec || DEFAULT_SETTINGS.normalPingIntervalSec);
-        
-        this.nextPingTimeMs = baseTimeMs + (intervalSec * 1000);
+        const intervalMs = Math.max(10, intervalSec) * 1000;
+
+        const anchorMs = Math.max(this.cachedGameData?.roundStartedAt || huntStartMs, huntStartMs);
+        const elapsedSinceAnchor = Math.max(0, now - anchorMs);
+        const currentCycleIndex = Math.floor(elapsedSinceAnchor / intervalMs);
+        const nextScheduledPingMs = anchorMs + ((currentCycleIndex + 1) * intervalMs);
+        const remainingMs = Math.max(0, nextScheduledPingMs - now);
+
+        if (pingStatusEl) {
+          pingStatusEl.innerText = 'Jouw GPS wordt doorgestuurd over:';
+        }
+
+        if (this.nextPingTimeMs !== 0 && currentCycleIndex > this.lastTriggeredPingCycle && elapsedSinceAnchor >= 0) {
+          this.lastTriggeredPingCycle = currentCycleIndex;
+          this.forceEscaperPingNow();
+        } else if (this.nextPingTimeMs === 0) {
+          this.lastTriggeredPingCycle = currentCycleIndex;
+          this.nextPingTimeMs = nextScheduledPingMs;
+        }
+
+        const totalSec = Math.floor(remainingMs / 1000);
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        pingTimerEl.innerText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
       },
 
       updateBadgeTexts(phase) {
@@ -1589,7 +1747,7 @@
         if (phase === 'headstart') {
           if (escBadge) { escBadge.className = 'badge badge-orange'; escBadge.innerText = 'Voorsprong Loopt'; }
           if (hntBadge) { hntBadge.className = 'badge badge-blue'; hntBadge.innerText = 'Blijf Wachten (Voorsprong)'; }
-          if (escSub) escSub.innerText = 'Voorsprong tot de jagers mogen vertrekken';
+          if (escSub) escSub.innerText = 'Voorsprong tot de jagers starten';
           if (hntSub) hntSub.innerText = 'Wacht tot de voorsprong voorbij is';
         } else if (phase === 'hunting') {
           if (escBadge) { escBadge.className = 'badge badge-green'; escBadge.innerText = 'De Jacht is Begonnen!'; }
@@ -1618,7 +1776,8 @@
       },
 
       startEscaperLoop() {
-        this.scheduleNextPing(Date.now());
+        this.nextPingTimeMs = 0;
+        this.lastTriggeredPingCycle = -1;
       },
 
       forceEscaperPingNow() {
@@ -1889,6 +2048,7 @@
           SoundFx.caughtAlert();
           if (shouldEndGame) {
             this.showScreen('screen-gameover');
+            this.renderScoreboardBoxes();
           } else {
             this.renderEscapersMapAndList();
             this.evaluateProximityCatch();
@@ -1948,6 +2108,7 @@
             });
           }
           this.showScreen('screen-gameover');
+          this.renderScoreboardBoxes();
         }
       },
 
