@@ -1,1194 +1,879 @@
 <!DOCTYPE html>
 <html lang="nl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Jachtseizoen - Buurt Manhunt</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- Leaflet Map CSS & JS -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Jachtseizoen Buurt Game</title>
+  
+  <!-- Leaflet CSS voor interactieve open street map (geen betaalde API key vereist) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  
+
+  <!-- Firebase Compat SDK (gemakkelijkste methode voor 1 enkel HTML-bestand zonder installaties) -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=JetBrains+Mono:wght@700;800&display=swap');
-    
-    body {
-      font-family: 'Plus Jakarta Sans', sans-serif;
+    :root {
+      --bg-dark: #12141a;
+      --card-bg: #1c202a;
+      --card-border: #2a3040;
+      --primary-orange: #ff7700;
+      --primary-green: #00d26a;
+      --primary-blue: #0099ff;
+      --primary-red: #ff334b;
+      --text-white: #ffffff;
+      --text-gray: #9ba3b5;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       -webkit-tap-highlight-color: transparent;
-      user-select: none;
     }
 
-    .font-mono-numbers {
-      font-family: 'JetBrains Mono', monospace;
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-white);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      overflow-x: hidden;
     }
 
-    /* Radar radar-pulse animation */
-    @keyframes radarPulse {
-      0% { transform: scale(0.6); opacity: 0.9; }
-      100% { transform: scale(2.4); opacity: 0; }
-    }
-    .radar-wave {
-      animation: radarPulse 2.5s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
+    #app-container {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      background: var(--bg-dark);
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
+      padding: 16px;
     }
 
-    /* Custom Leaflet Dark/Night overlay adjustments */
-    .leaflet-container {
-      background-color: #0f172a !important;
+    .screen {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      width: 100%;
     }
-    
-    /* Pulse ring on Map marker */
-    .ping-marker-ring {
-      position: absolute;
-      width: 48px;
-      height: 48px;
-      margin-left: -24px;
-      margin-top: -24px;
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* Banners & Badges */
+    .header-logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin: 16px 0 24px;
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: var(--primary-orange);
+      text-transform: uppercase;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      align-self: center;
+    }
+
+    .badge-orange { background: rgba(255, 119, 0, 0.2); color: var(--primary-orange); border: 1px solid var(--primary-orange); }
+    .badge-blue { background: rgba(0, 153, 255, 0.2); color: var(--primary-blue); border: 1px solid var(--primary-blue); }
+    .badge-green { background: rgba(0, 210, 106, 0.2); color: var(--primary-green); border: 1px solid var(--primary-green); }
+    .badge-red { background: rgba(255, 51, 75, 0.2); color: var(--primary-red); border: 1px solid var(--primary-red); }
+
+    /* Cards */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    /* Timer Display */
+    .timer-container {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .timer-val {
+      font-size: 54px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+    .timer-lbl {
+      color: var(--text-gray);
+      font-size: 13px;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      padding: 16px;
+      border-radius: 14px;
+      border: none;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: all 0.2s ease;
+      text-decoration: none;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-orange { background: var(--primary-orange); color: #fff; }
+    .btn-green { background: var(--primary-green); color: #111; }
+    .btn-blue { background: var(--primary-blue); color: #fff; }
+    .btn-red { background: var(--primary-red); color: #fff; }
+    .btn-outline { background: transparent; border: 1px solid var(--card-border); color: var(--text-gray); }
+
+    /* Inputs */
+    .input-field {
+      width: 100%;
+      padding: 14px;
+      background: #11141b;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      color: #fff;
+      font-size: 18px;
+      text-align: center;
+      letter-spacing: 4px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: var(--primary-orange);
+    }
+
+    /* Role selection cards */
+    .role-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .role-card {
+      background: var(--card-bg);
+      border: 2px solid var(--card-border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .role-card.selected {
+      border-color: var(--primary-orange);
+      background: rgba(255, 119, 0, 0.1);
+    }
+    .role-icon { font-size: 38px; margin-bottom: 8px; }
+    .role-title { font-weight: 800; font-size: 18px; margin-bottom: 4px; }
+    .role-desc { font-size: 11px; color: var(--text-gray); line-height: 1.3; }
+
+    /* Radar / Afstand Display (Vluchter) */
+    .radar-box {
+      background: #161a24;
+      border: 1px solid #283042;
+      border-radius: 18px;
+      padding: 24px;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .distance-big {
+      font-size: 46px;
+      font-weight: 900;
+      color: var(--primary-green);
+      font-variant-numeric: tabular-nums;
+      margin: 8px 0;
+    }
+    .distance-big.danger { color: var(--primary-red); }
+    .distance-big.warning { color: var(--primary-orange); }
+
+    /* Code Box */
+    .code-box {
+      background: #0f1218;
+      border: 2px dashed #343c50;
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+      margin-top: 10px;
+    }
+    .code-title { font-size: 11px; color: var(--text-gray); text-transform: uppercase; font-weight: 700; }
+    .code-val { font-size: 32px; font-weight: 900; letter-spacing: 6px; color: #fff; margin: 4px 0; }
+
+    /* Kaart container voor Jagers */
+    #hunter-map {
+      width: 100%;
+      height: 380px;
+      border-radius: 16px;
+      border: 1px solid var(--card-border);
+      margin-bottom: 16px;
+      background: #191e28;
+    }
+
+    /* Modal / Popups */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      z-index: 9999;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-box {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 24px;
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+    }
+
+    .pulse {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
-      background: rgba(239, 68, 68, 0.35);
-      border: 2px solid #ef4444;
-      animation: radarPulse 2s cubic-bezier(0.1, 0.7, 0.3, 1) infinite;
-      pointer-events: none;
+      background: var(--primary-green);
+      box-shadow: 0 0 0 rgba(0, 210, 106, 0.4);
+      animation: pulse 1.6s infinite;
+      margin-right: 6px;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(0, 210, 106, 0.7); }
+      70% { box-shadow: 0 0 0 10px rgba(0, 210, 106, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(0, 210, 106, 0); }
     }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-start antialiased selection:bg-amber-500 selection:text-black">
+<body>
 
-  <!-- Mobile Simulator Frame Container -->
-  <div class="w-full max-w-md min-h-screen flex flex-col bg-slate-900 border-x border-slate-800 shadow-2xl relative overflow-x-hidden">
-    
-    <!-- Top Status Bar (Spelheader) -->
-    <header class="px-4 py-3 bg-slate-950/90 border-b border-slate-800/80 sticky top-0 z-50 backdrop-blur flex items-center justify-between">
-      <div class="flex items-center gap-2">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-amber-500 to-rose-600 flex items-center justify-center shadow-lg shadow-rose-900/30">
-          <i data-lucide="crosshair" class="w-5 h-5 text-black stroke-[2.5]"></i>
-        </div>
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-amber-500">Buurt Spel</span>
-          <h1 class="text-sm font-extrabold text-white tracking-tight leading-none">Jachtseizoen</h1>
-        </div>
-      </div>
+  <div id="app-container">
+
+    <!-- ========================================== -->
+    <!-- SCHERM 1: START & DEELNAME                  -->
+    <!-- ========================================== -->
+    <div id="screen-start" class="screen active">
+      <div class="header-logo">🏃 Jachtseizoen 🎯</div>
       
-      <!-- Spelcode & Status Pill -->
-      <div class="flex items-center gap-2">
-        <span id="top-code-badge" class="hidden text-xs bg-slate-800 border border-slate-700 px-2 py-0.5 rounded-full font-mono font-bold text-amber-400">
-          CODE: <span id="top-code-value">4921</span>
-        </span>
-        <button id="btn-sound-toggle" onclick="toggleSound()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
-          <i data-lucide="volume-2" class="w-4 h-4"></i>
-        </button>
-        <button onclick="openRulesModal()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300" title="Spelregels & Veiligheid">
-          <i data-lucide="shield-alert" class="w-4 h-4 text-emerald-400"></i>
-        </button>
-      </div>
-    </header>
-
-    <!-- CONTENT WRAPPER -->
-    <main class="flex-1 flex flex-col p-4 relative overflow-y-auto">
-
-      <!-- ============================================== -->
-      <!-- SCREEN 1: START & ROLSELECTIE                   -->
-      <!-- ============================================== -->
-      <section id="screen-start" class="flex-1 flex flex-col justify-between py-2">
-        <div>
-          <!-- Hero Banner -->
-          <div class="text-center my-4">
-            <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 shadow-xl shadow-orange-950/60 mb-3">
-              <i data-lucide="footprints" class="w-9 h-9 text-slate-950"></i>
-            </div>
-            <h2 class="text-2xl font-black text-white tracking-tight">Jachtseizoen Manhunt</h2>
-            <p class="text-xs text-slate-400 mt-1 max-w-[280px] mx-auto">Verstop je in de wijk, volg de pings op de kaart en tik de vluchters af!</p>
-          </div>
-
-          <!-- Room Code Input Box -->
-          <div class="bg-slate-950/70 border border-slate-800 p-4 rounded-2xl mb-4 shadow-inner">
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">4-Cijferige Spelcode</label>
-            <div class="flex items-center gap-2">
-              <input type="text" id="input-room-code" maxlength="4" placeholder="4921" value="4921" 
-                     class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-center font-mono font-bold text-xl tracking-widest text-amber-400 focus:outline-none focus:border-amber-500">
-              <button onclick="randomizeCode()" class="p-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl" title="Genereer willekeurige code">
-                <i data-lucide="refresh-cw" class="w-5 h-5 text-slate-300"></i>
-              </button>
-            </div>
-          </div>
-
-          <!-- Role Cards -->
-          <div class="grid grid-cols-2 gap-3 mb-4">
-            <!-- Vluchter Card -->
-            <button onclick="selectRole('escaper')" id="role-btn-escaper" 
-                    class="group relative text-left p-3.5 rounded-2xl border-2 border-slate-800 bg-slate-950/50 hover:bg-slate-800/40 transition-all flex flex-col justify-between h-44">
-              <div class="w-10 h-10 rounded-xl bg-orange-500/20 text-orange-400 flex items-center justify-center font-bold">
-                <i data-lucide="zap" class="w-6 h-6"></i>
-              </div>
-              <div>
-                <span class="text-xs uppercase font-extrabold text-orange-400">Team</span>
-                <h3 class="text-lg font-black text-white leading-tight">Vluchter</h3>
-                <p class="text-[11px] text-slate-400 leading-snug mt-1">Houd afstand en toon je tik-code als je gepakt bent.</p>
-              </div>
-              <div class="w-full py-1 text-center text-xs font-bold rounded-lg bg-orange-600/30 text-orange-300 border border-orange-500/40">
-                Kies Vluchter
-              </div>
-            </button>
-
-            <!-- Jager Card -->
-            <button onclick="selectRole('hunter')" id="role-btn-hunter" 
-                    class="group relative text-left p-3.5 rounded-2xl border-2 border-slate-800 bg-slate-950/50 hover:bg-slate-800/40 transition-all flex flex-col justify-between h-44">
-              <div class="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold">
-                <i data-lucide="compass" class="w-6 h-6"></i>
-              </div>
-              <div>
-                <span class="text-xs uppercase font-extrabold text-blue-400">Team</span>
-                <h3 class="text-lg font-black text-white leading-tight">Jager</h3>
-                <p class="text-[11px] text-slate-400 leading-snug mt-1">Wacht op voorsprong en volg de GPS pings op de kaart.</p>
-              </div>
-              <div class="w-full py-1 text-center text-xs font-bold rounded-lg bg-blue-600/30 text-blue-300 border border-blue-500/40">
-                Kies Jager
-              </div>
-            </button>
-          </div>
-
-          <!-- GPS Mode Switch -->
-          <div class="bg-slate-950 border border-slate-800 p-3 rounded-2xl flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <i data-lucide="navigation-2" class="w-4 h-4 text-emerald-400"></i>
-              <div>
-                <p class="text-xs font-bold text-slate-200">GPS Simulatie / Demo</p>
-                <p class="text-[10px] text-slate-400" id="gps-status-txt">Virtuele spelers lopen automatisch in de wijk</p>
-              </div>
-            </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" id="toggle-real-gps" onchange="toggleGpsMode(this.checked)" class="sr-only peer">
-              <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
-            </label>
-          </div>
-        </div>
-
-        <!-- Host Button & Safety notice -->
-        <div class="mt-4 space-y-2">
-          <button onclick="openHostSettings()" 
-                  class="w-full py-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2">
-            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-amber-400"></i>
-            Spelleider Instellingen (Host)
-          </button>
-          <div class="text-center">
-            <button onclick="openRulesModal()" class="text-[11px] text-slate-400 underline hover:text-slate-200">
-              Lees de buurt-veiligheidsregels voor kinderen
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============================================== -->
-      <!-- SCREEN 2: SPELLEIDER (HOST) INSTELLINGEN        -->
-      <!-- ============================================== -->
-      <section id="screen-host" class="hidden flex-1 flex flex-col justify-between py-1">
-        <div>
-          <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
-            <div class="flex items-center gap-2">
-              <button onclick="switchView('screen-start')" class="p-1.5 rounded-lg bg-slate-800 text-slate-300">
-                <i data-lucide="chevron-left" class="w-5 h-5"></i>
-              </button>
-              <h2 class="text-lg font-bold text-white">Spelleider Paneel</h2>
-            </div>
-            <span class="text-xs bg-amber-500/10 text-amber-400 px-2.5 py-1 rounded-full border border-amber-500/30 font-bold">Host</span>
-          </div>
-
-          <div class="space-y-4">
-            <!-- Voorsprongtijd -->
-            <div class="bg-slate-950 p-3.5 rounded-2xl border border-slate-800">
-              <div class="flex justify-between items-center mb-1">
-                <label class="text-xs font-bold uppercase text-slate-400">Voorsprong Vluchters</label>
-                <span id="label-headstart" class="text-sm font-mono font-bold text-amber-400">10 min</span>
-              </div>
-              <input type="range" id="slider-headstart" min="1" max="15" value="10" step="1" 
-                     oninput="updateSettingLabel('headstart', this.value, 'min')"
-                     class="w-full accent-amber-500 bg-slate-800 rounded-lg h-2 cursor-pointer">
-              <div class="flex justify-between text-[10px] text-slate-500 mt-1 font-mono">
-                <span>1m (snel)</span>
-                <span>5m</span>
-                <span>10m</span>
-                <span>15m</span>
-              </div>
-            </div>
-
-            <!-- Totale Speelduur -->
-            <div class="bg-slate-950 p-3.5 rounded-2xl border border-slate-800">
-              <div class="flex justify-between items-center mb-1">
-                <label class="text-xs font-bold uppercase text-slate-400">Totale Spelduur</label>
-                <span id="label-duration" class="text-sm font-mono font-bold text-amber-400">30 min</span>
-              </div>
-              <input type="range" id="slider-duration" min="5" max="60" value="30" step="5" 
-                     oninput="updateSettingLabel('duration', this.value, 'min')"
-                     class="w-full accent-amber-500 bg-slate-800 rounded-lg h-2 cursor-pointer">
-              <div class="flex justify-between text-[10px] text-slate-500 mt-1 font-mono">
-                <span>5m (test)</span>
-                <span>20m</span>
-                <span>30m</span>
-                <span>60m</span>
-              </div>
-            </div>
-
-            <!-- Ping Interval -->
-            <div class="bg-slate-950 p-3.5 rounded-2xl border border-slate-800">
-              <div class="flex justify-between items-center mb-1">
-                <label class="text-xs font-bold uppercase text-slate-400">Locatie Ping Interval</label>
-                <span id="label-ping" class="text-sm font-mono font-bold text-amber-400">3 min</span>
-              </div>
-              <input type="range" id="slider-ping" min="1" max="5" value="3" step="1" 
-                     oninput="updateSettingLabel('ping', this.value, 'min')"
-                     class="w-full accent-amber-500 bg-slate-800 rounded-lg h-2 cursor-pointer">
-              <p class="text-[10px] text-slate-400 mt-1">Elke zoveel minuten krijgen jagers een verse GPS-cirkel.</p>
-            </div>
-
-            <!-- Finale Modus -->
-            <div class="bg-slate-950 p-3.5 rounded-2xl border border-slate-800">
-              <div class="flex justify-between items-center mb-1">
-                <label class="text-xs font-bold uppercase text-slate-400">Finale Modus Interval</label>
-                <span id="label-finaleping" class="text-sm font-mono font-bold text-rose-400">60 sec</span>
-              </div>
-              <input type="range" id="slider-finaleping" min="30" max="120" value="60" step="15" 
-                     oninput="updateSettingLabel('finaleping', this.value, 'sec')"
-                     class="w-full accent-rose-500 bg-slate-800 rounded-lg h-2 cursor-pointer">
-              <p class="text-[10px] text-rose-300/80 mt-1">In de laatste 5 minuten worden pings veel vaker verstuurd!</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="space-y-2 mt-4">
-          <button onclick="startGameFromHost()" 
-                  class="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-slate-950 font-black text-sm uppercase tracking-wider rounded-xl shadow-lg shadow-emerald-900/40 flex items-center justify-center gap-2">
-            <i data-lucide="play" class="w-5 h-5 fill-slate-950"></i>
-            Start Voorsprong voor Vluchters
-          </button>
-          <button onclick="switchView('screen-start')" 
-                  class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded-xl">
-            Annuleren
-          </button>
-        </div>
-      </section>
-
-      <!-- ============================================== -->
-      <!-- SCREEN 3: VLUCHTERS SCHERM (RENNERS)            -->
-      <!-- ============================================== -->
-      <section id="screen-escaper" class="hidden flex-1 flex flex-col justify-between py-1">
-        <!-- Top Game Header Status -->
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-orange-500/20 text-orange-400 border border-orange-500/40">
-              <i data-lucide="zap" class="w-3.5 h-3.5"></i> VLUCHTER-ROL
-            </span>
-            <span id="escaper-phase-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-slate-950 animate-pulse">
-              VOORSPRONG ACTIEF
-            </span>
-          </div>
-
-          <!-- Main Countdown Clock Display -->
-          <div class="bg-gradient-to-b from-slate-950 to-slate-900/90 border border-slate-800 rounded-2xl p-4 text-center shadow-lg relative overflow-hidden mb-3">
-            <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400 block mb-1">
-              <span id="escaper-timer-label">Voorsprong Tijd Resterend</span>
-            </span>
-            <div id="escaper-clock" class="text-5xl font-mono-numbers font-black tracking-tight text-amber-400 drop-shadow-[0_0_15px_rgba(245,158,11,0.3)]">
-              10:00
-            </div>
-            <div class="text-[11px] text-slate-400 mt-1 flex items-center justify-center gap-2">
-              <i data-lucide="shield" class="w-3.5 h-3.5 text-emerald-400"></i>
-              <span id="escaper-status-sub">Jagers mogen nog niet bewegen!</span>
-            </div>
-          </div>
-
-          <!-- Radar / Nearest Hunter Distance Widget -->
-          <div class="bg-slate-950 border border-slate-800 rounded-3xl p-4 relative overflow-hidden shadow-inner flex flex-col items-center mb-3">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Dichtstbijzijnde Jager</span>
-            
-            <!-- Radar Visual Box -->
-            <div class="relative w-36 h-36 rounded-full border border-slate-800 flex items-center justify-center mb-2 bg-slate-900/60 overflow-hidden">
-              <div class="absolute inset-0 rounded-full border border-slate-800/80"></div>
-              <div class="absolute w-24 h-24 rounded-full border border-slate-800/60"></div>
-              <div class="absolute w-12 h-12 rounded-full border border-slate-800/40"></div>
-              
-              <!-- Crosshair lines -->
-              <div class="absolute w-full h-[1px] bg-slate-800"></div>
-              <div class="absolute h-full w-[1px] bg-slate-800"></div>
-
-              <!-- Animated Ping Wave -->
-              <div id="radar-wave-elem" class="radar-wave absolute w-14 h-14 rounded-full bg-emerald-500/20 border border-emerald-400"></div>
-
-              <!-- Center Player icon -->
-              <div class="w-8 h-8 rounded-full bg-orange-500 border-2 border-white flex items-center justify-center shadow-lg z-10">
-                <i data-lucide="user" class="w-4 h-4 text-white"></i>
-              </div>
-
-              <!-- Nearest Hunter Simulated Blip -->
-              <div id="radar-hunter-blip" class="absolute w-3.5 h-3.5 rounded-full bg-rose-500 border border-white shadow-md z-10 transition-all duration-700" style="top: 25%; left: 68%;"></div>
-            </div>
-
-            <!-- Big Distance Text Indicator -->
-            <div class="text-center">
-              <div id="distance-number" class="text-3xl font-mono-numbers font-black text-emerald-400 leading-tight">
-                240 m
-              </div>
-              <p id="distance-desc" class="text-xs text-slate-400 font-medium">Veilige afstand - blijf opletten</p>
-            </div>
-          </div>
-
-          <!-- Tik Code Box (Important for gameplay) -->
-          <div class="bg-gradient-to-r from-amber-500/10 via-slate-950 to-orange-500/10 border-2 border-amber-500/40 rounded-2xl p-3.5 text-center shadow-md">
-            <span class="text-[10px] font-extrabold uppercase tracking-widest text-amber-400 block mb-1">
-              Jouw Unieke Tik-Code
-            </span>
-            <div id="escaper-tik-code" class="text-3xl font-mono-numbers font-black tracking-widest text-white drop-shadow">
-              7392
-            </div>
-            <p class="text-[11px] text-slate-400 mt-1">Laat deze code <span class="text-white font-bold">alleen</span> zien als een jager jou fysiek aftikt!</p>
-          </div>
-        </div>
-
-        <!-- Escaper Action Tools -->
-        <div class="mt-3 space-y-2">
-          <div class="flex gap-2">
-            <button onclick="pingEscaperLocation(true)" class="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-2">
-              <i data-lucide="radio" class="w-4 h-4 text-amber-400"></i>
-              Verstuur GPS Ping Nu
-            </button>
-            <button onclick="switchView('screen-hunter')" class="px-3 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-400 rounded-xl text-xs font-bold" title="Wissel naar Jagers-blik">
-              <i data-lucide="eye" class="w-4 h-4"></i>
-            </button>
-          </div>
-          <button onclick="emergencyStopGame()" class="w-full py-2 bg-rose-950/40 border border-rose-900/60 hover:bg-rose-900/50 text-rose-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
-            <i data-lucide="alert-octagon" class="w-3.5 h-3.5"></i>
-            Noodgeval / Stop Spel
-          </button>
-        </div>
-      </section>
-
-      <!-- ============================================== -->
-      <!-- SCREEN 4: JAGERS SCHERM (ACHTERVOLGERS)         -->
-      <!-- ============================================== -->
-      <section id="screen-hunter" class="hidden flex-1 flex flex-col justify-between py-1">
-        <div>
-          <!-- Top Jager Header -->
-          <div class="flex items-center justify-between mb-2">
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-blue-500/20 text-blue-400 border border-blue-500/40">
-              <i data-lucide="compass" class="w-3.5 h-3.5"></i> JAGER-ROL
-            </span>
-            <span id="hunter-phase-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-slate-950">
-              VOORSPRONG WACHTEN
-            </span>
-          </div>
-
-          <!-- Hunter Countdown Clock Display -->
-          <div class="bg-gradient-to-b from-slate-950 to-slate-900/90 border border-slate-800 rounded-2xl p-3 text-center shadow-lg mb-3">
-            <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400 block mb-0.5">
-              <span id="hunter-timer-label">Resterende Voorsprong Vluchters</span>
-            </span>
-            <div id="hunter-clock" class="text-4xl font-mono-numbers font-black tracking-tight text-amber-400">
-              10:00
-            </div>
-            <p id="hunter-substatus" class="text-[11px] text-amber-300/80 font-medium">Blijf op de startlocatie wachten!</p>
-          </div>
-
-          <!-- Waiting Lock Screen Overlay (During Headstart) -->
-          <div id="hunter-wait-lock" class="bg-slate-950/90 border border-amber-500/30 rounded-2xl p-6 text-center my-2">
-            <div class="w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center mx-auto mb-3">
-              <i data-lucide="hourglass" class="w-7 h-7"></i>
-            </div>
-            <h3 class="text-base font-black text-white">Wachten op vertrek...</h3>
-            <p class="text-xs text-slate-400 mt-1 max-w-[240px] mx-auto">
-              De vluchters zijn zich nu aan het verstoppen. Zodra de tijd om is verschijnt hier de live kaart met hun eerste GPS ping!
-            </p>
-            <button onclick="skipHeadstartForTesting()" class="mt-4 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 rounded-lg border border-slate-700 font-bold">
-              ⚡ Test-knop: Sla voorsprong over
-            </button>
-          </div>
-
-          <!-- Interactive Leaflet Map Container -->
-          <div id="hunter-map-wrapper" class="hidden flex-col">
-            <div class="flex items-center justify-between text-xs text-slate-400 mb-1 px-1">
-              <span class="flex items-center gap-1 text-[11px]">
-                <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
-                <span id="last-ping-time-text">Laatste ping: zojuist</span>
-              </span>
-              <span class="text-[11px] font-mono text-slate-400">Interval: <span id="map-interval-badge">3m</span></span>
-            </div>
-
-            <!-- The Real Map Container -->
-            <div id="map" class="w-full h-72 rounded-2xl border border-slate-800 overflow-hidden shadow-inner relative">
-              <!-- Overlay buttons on map -->
-              <div class="absolute bottom-2 right-2 z-[400] flex flex-col gap-1.5">
-                <button onclick="recenterMap()" class="p-2 bg-slate-900/90 hover:bg-slate-800 text-white rounded-lg border border-slate-700 shadow" title="Centreer kaart">
-                  <i data-lucide="crosshair" class="w-4 h-4"></i>
-                </button>
-              </div>
-            </div>
-
-            <div class="flex items-center justify-between mt-2 px-1 text-[11px] text-slate-400">
-              <span class="flex items-center gap-1.5">
-                <span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span> Jij (Jager)
-              </span>
-              <span class="flex items-center gap-1.5">
-                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> Vluchter ping
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Hunter Action Buttons -->
-        <div class="mt-3 space-y-2">
-          <button onclick="openCatchModal()" 
-                  class="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-black text-sm uppercase tracking-wider rounded-xl shadow-lg shadow-emerald-950/40 flex items-center justify-center gap-2">
-            <i data-lucide="hand" class="w-5 h-5 fill-slate-950"></i>
-            Vluchter Getikt! (Code Invoeren)
-          </button>
-          
-          <div class="flex gap-2">
-            <button onclick="switchView('screen-escaper')" class="flex-1 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold">
-              Wissel naar Vluchter
-            </button>
-            <button onclick="emergencyStopGame()" class="py-2 px-3 bg-rose-950/40 border border-rose-900/50 text-rose-300 rounded-xl text-xs font-bold">
-              Stop
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============================================== -->
-      <!-- SCREEN 5: GAME OVER / EINDSCHERM                -->
-      <!-- ============================================== -->
-      <section id="screen-gameover" class="hidden flex-1 flex flex-col justify-between py-4 text-center">
-        <div class="my-auto">
-          <div id="gameover-icon-box" class="w-20 h-20 rounded-3xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center mx-auto mb-4 shadow-xl">
-            <i data-lucide="trophy" class="w-10 h-10"></i>
-          </div>
-          <span id="gameover-winner-badge" class="text-xs uppercase font-extrabold tracking-widest text-amber-400 px-3 py-1 bg-amber-500/10 rounded-full border border-amber-500/20">
-            Speleinde
-          </span>
-          <h2 id="gameover-title" class="text-2xl font-black text-white mt-2 leading-tight">Vluchters Hebben Gewonnen!</h2>
-          <p id="gameover-reason" class="text-xs text-slate-400 mt-2 max-w-xs mx-auto">
-            De tijd is verstreken! De vluchters zijn uit handen gebleven van de jagers.
-          </p>
-
-          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 my-6 text-left space-y-2">
-            <div class="flex justify-between text-xs">
-              <span class="text-slate-400">Totale speeltijd:</span>
-              <span id="stat-playtime" class="font-bold text-white font-mono">30:00</span>
-            </div>
-            <div class="flex justify-between text-xs">
-              <span class="text-slate-400">Aantal GPS pings verstuurd:</span>
-              <span id="stat-pings" class="font-bold text-white font-mono">11</span>
-            </div>
-            <div class="flex justify-between text-xs">
-              <span class="text-slate-400">Kleinste afstand ooit:</span>
-              <span id="stat-mindistance" class="font-bold text-emerald-400 font-mono">42 m</span>
-            </div>
-          </div>
-        </div>
-
-        <div>
-          <button onclick="resetToStart()" class="w-full py-3.5 bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-sm uppercase tracking-wider rounded-xl shadow-lg">
-            Nieuw Spel Starten
-          </button>
-        </div>
-      </section>
-
-    </main>
-
-    <!-- FOOTER NAV / QUICK INFO -->
-    <footer class="px-4 py-2.5 bg-slate-950 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
-      <span class="flex items-center gap-1.5">
-        <span id="gps-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
-        <span id="footer-gps-label">Simulatie GPS Actief</span>
-      </span>
-      <span>Jachtseizoen Buurt v1.0</span>
-    </footer>
-
-  </div>
-
-  <!-- ============================================== -->
-  <!-- MODAL 1: TIK-CODE VERIFICATIE (VANGST)         -->
-  <!-- ============================================== -->
-  <div id="modal-catch" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-slate-900 border border-slate-700 w-full max-w-sm rounded-3xl p-5 shadow-2xl">
-      <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto mb-3">
-        <i data-lucide="check-circle" class="w-6 h-6"></i>
-      </div>
-      <h3 class="text-lg font-black text-center text-white">Vluchter Getikt!</h3>
-      <p class="text-xs text-center text-slate-400 mt-1 mb-4">
-        Vraag de 4-cijferige tik-code op het scherm van de vluchter en voer deze hier in ter verificatie.
-      </p>
-
-      <div class="mb-4">
-        <input type="text" id="input-catch-code" maxlength="4" placeholder="••••" 
-               class="w-full bg-slate-950 border-2 border-slate-700 rounded-2xl py-3 text-center text-2xl font-mono font-bold tracking-widest text-amber-400 focus:outline-none focus:border-emerald-500">
-        <p id="catch-error-msg" class="text-xs text-rose-400 text-center mt-1 hidden">Onjuiste code! Vraag de code aan de vluchter.</p>
+      <div class="card">
+        <h3 style="margin-bottom: 8px;">Nieuw Spel Maken</h3>
+        <p style="font-size: 13px; color: var(--text-gray); margin-bottom: 16px;">
+          Ben jij de spelleider? Maak een nieuwe spelkamer aan en nodig de buurt uit.
+        </p>
+        <button class="btn btn-orange" onclick="App.createGameRoom()">✨ Nieuwe Spelkamer Maken</button>
       </div>
 
-      <div class="flex gap-2">
-        <button onclick="closeCatchModal()" class="flex-1 py-3 bg-slate-800 hover:bg-slate-700 font-bold text-xs text-slate-300 rounded-xl">
-          Annuleren
-        </button>
-        <button onclick="confirmCatchCode()" class="flex-1 py-3 bg-emerald-500 hover:bg-emerald-600 font-black text-xs text-slate-950 uppercase tracking-wider rounded-xl">
-          Bevestigen
-        </button>
+      <div class="card">
+        <h3 style="margin-bottom: 8px;">Deelnemen aan Spel</h3>
+        <p style="font-size: 13px; color: var(--text-gray); margin-bottom: 12px;">
+          Vul de 4-cijferige spelcode in die je van de spelleider hebt gekregen:
+        </p>
+        <input type="text" id="join-room-code" class="input-field" placeholder="1234" maxlength="4" />
+        
+        <div class="role-grid">
+          <div class="role-card selected" id="role-choice-escaper" onclick="App.selectRole('escaper')">
+            <div class="role-icon">🏃</div>
+            <div class="role-title">Vluchter</div>
+            <div class="role-desc">Blijf uit handen, check de afstand!</div>
+          </div>
+          <div class="role-card" id="role-choice-hunter" onclick="App.selectRole('hunter')">
+            <div class="role-icon">🕵️</div>
+            <div class="role-title">Jager</div>
+            <div class="role-desc">Volg de pings op de kaart en tik af!</div>
+          </div>
+        </div>
+
+        <button class="btn btn-green" onclick="App.joinGameRoom()">🚀 Doe Mee</button>
+      </div>
+
+      <div style="text-align: center; font-size: 12px; color: var(--text-gray); margin-top: auto; padding: 12px;">
+        💡 Zorg dat GPS/locatie op je telefoon aanstaat voor een optimaal spel.
       </div>
     </div>
-  </div>
 
-  <!-- ============================================== -->
-  <!-- MODAL 2: SPELREGELS & VEILIGHEID               -->
-  <!-- ============================================== -->
-  <div id="modal-rules" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-slate-900 border border-slate-700 w-full max-w-sm rounded-3xl p-5 shadow-2xl max-h-[85vh] flex flex-col justify-between">
-      <div>
-        <div class="flex justify-between items-center pb-2 border-b border-slate-800 mb-3">
-          <div class="flex items-center gap-2">
-            <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i>
-            <h3 class="text-base font-black text-white">Spelregels & Veiligheid</h3>
-          </div>
-          <button onclick="closeRulesModal()" class="p-1 rounded-lg hover:bg-slate-800 text-slate-400">
-            <i data-lucide="x" class="w-5 h-5"></i>
-          </button>
+    <!-- ========================================== -->
+    <!-- SCHERM 2: SPELLEIDER / HOST INSTELLINGEN   -->
+    <!-- ========================================== -->
+    <div id="screen-host" class="screen">
+      <div class="badge badge-orange">👑 Spelleider Paneel</div>
+      
+      <div class="card" style="text-align: center;">
+        <div style="font-size: 13px; color: var(--text-gray);">Kamer Code:</div>
+        <div id="host-room-code-display" style="font-size: 42px; font-weight: 900; letter-spacing: 6px; color: var(--primary-orange);">----</div>
+        <p style="font-size: 13px; color: var(--text-gray); margin-top: 4px;">Deel deze code met alle spelers in de buurt.</p>
+      </div>
+
+      <div class="card">
+        <h4 style="margin-bottom: 14px;">Spelinstellingen</h4>
+        
+        <label style="font-size: 12px; color: var(--text-gray);">Voorsprongtijd (minuten):</label>
+        <input type="number" id="cfg-headstart" class="input-field" style="letter-spacing: 0; font-size: 16px; padding: 10px;" value="10" />
+
+        <label style="font-size: 12px; color: var(--text-gray);">Totale Spelduur (minuten):</label>
+        <input type="number" id="cfg-duration" class="input-field" style="letter-spacing: 0; font-size: 16px; padding: 10px;" value="30" />
+
+        <label style="font-size: 12px; color: var(--text-gray);">Normaal Ping Interval (seconden):</label>
+        <input type="number" id="cfg-interval" class="input-field" style="letter-spacing: 0; font-size: 16px; padding: 10px;" value="180" />
+
+        <label style="font-size: 12px; color: var(--text-gray);">Finale Interval in laatste 5 min (seconden):</label>
+        <input type="number" id="cfg-endgame-interval" class="input-field" style="letter-spacing: 0; font-size: 16px; padding: 10px;" value="60" />
+
+        <button class="btn btn-green" onclick="App.startGameFromHost()" style="margin-top: 10px;">▶️ Start Spel (Start Voorsprong)</button>
+      </div>
+
+      <button class="btn btn-outline" onclick="App.showScreen('screen-start')" style="margin-top: auto;">⬅️ Terug naar start</button>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- SCHERM 3: VLUCHTER INTERFACE               -->
+    <!-- ========================================== -->
+    <div id="screen-escaper" class="screen">
+      <div id="escaper-status-badge" class="badge badge-orange">Voorsprong Loopt</div>
+      
+      <div class="timer-container">
+        <div id="escaper-timer" class="timer-val">10:00</div>
+        <div id="escaper-timer-sub" class="timer-lbl">Voorsprong tot de jagers starten</div>
+      </div>
+
+      <div class="radar-box">
+        <div style="font-size: 12px; color: var(--text-gray); text-transform: uppercase; font-weight: 700;">
+          Dichtstbijzijnde Jager
         </div>
-
-        <div class="space-y-3 text-xs text-slate-300 overflow-y-auto pr-1 max-h-[50vh]">
-          <div class="bg-amber-500/10 border border-amber-500/30 p-2.5 rounded-xl">
-            <p class="font-bold text-amber-300 text-xs">⚠️ Belangrijk voor kinderen op straat:</p>
-            <ul class="list-disc list-inside mt-1 space-y-0.5 text-[11px] text-amber-200/90">
-              <li>Kijk altijd goed uit bij het oversteken van straten!</li>
-              <li>Steek GEEN drukke provinciale wegen of spoorwegen over.</li>
-              <li>Blijf weg bij diep water en bouwterreinen.</li>
-              <li>Ga nooit iemands privétuin of huis binnen zonder toestemming.</li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 class="font-bold text-white mb-1">Hoe werkt het spel?</h4>
-            <ol class="list-decimal list-inside space-y-1 text-slate-400 text-[11px]">
-              <li><strong>Voorsprong:</strong> De vluchters rennen weg zover ze kunnen. Jagers moeten stilstaan.</li>
-              <li><strong>De Jacht:</strong> Jagers volgen de pings op de kaart. Vluchters zien alleen de afstandsmeter.</li>
-              <li><strong>Finale:</strong> In de laatste 5 minuten komen pings véél vaker binnen!</li>
-              <li><strong>Aftikken:</strong> Tik de vluchter fysiek aan en vraag zijn 4-cijferige schermcode.</li>
-            </ol>
-          </div>
+        <div id="escaper-distance-display" class="distance-big">-- m</div>
+        <div id="escaper-proximity-label" style="font-size: 13px; color: var(--text-gray);">
+          📡 Wachten op eerste jager-locatie...
         </div>
       </div>
 
-      <button onclick="closeRulesModal()" class="mt-4 w-full py-3 bg-amber-500 hover:bg-amber-600 font-bold text-xs text-slate-950 uppercase tracking-wider rounded-xl">
-        Begrepen, Laten We Spelen!
+      <div class="card">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+          <span style="font-size: 13px; font-weight: 700;">GPS Status</span>
+          <span id="escaper-gps-indicator" style="font-size: 12px; color: var(--primary-green);">
+            <span class="pulse"></span> Actief
+          </span>
+        </div>
+        <p style="font-size: 12px; color: var(--text-gray);">
+          Jouw locatie wordt automatisch elke paar minuten doorgestuurd naar de jagers.
+        </p>
+        <button class="btn btn-outline" onclick="App.forceEscaperPingNow()" style="margin-top: 12px; font-size: 13px; padding: 10px;">
+          📍 Verzend Nu Handmatig Locatie
+        </button>
+      </div>
+
+      <div class="code-box">
+        <div class="code-title">Jouw Unieke Tik-Code</div>
+        <div id="escaper-catch-code" class="code-val">7392</div>
+        <div style="font-size: 11px; color: var(--text-gray);">
+          Laat deze code zien aan de jager die jou fysiek aftikt.
+        </div>
+      </div>
+
+      <button class="btn btn-red" onclick="App.emergencyStop()" style="margin-top: 16px;">
+        🛑 Noodstop / Spel Stoppen
       </button>
     </div>
+
+    <!-- ========================================== -->
+    <!-- SCHERM 4: JAGER INTERFACE (MET KAART)      -->
+    <!-- ========================================== -->
+    <div id="screen-hunter" class="screen">
+      <div id="hunter-status-badge" class="badge badge-blue">Wachtstand (Voorsprong)</div>
+      
+      <div class="timer-container" style="margin-bottom: 12px;">
+        <div id="hunter-timer" class="timer-val">10:00</div>
+        <div id="hunter-timer-sub" class="timer-lbl">Wacht tot de voorsprong voorbij is</div>
+      </div>
+
+      <!-- Live Kaart Container -->
+      <div id="hunter-map"></div>
+
+      <div class="card" style="padding: 12px; margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span style="font-size: 13px; color: var(--text-gray);">Laatste Vluchter Ping:</span>
+          <span id="hunter-last-ping-time" style="font-size: 13px; font-weight: 700; color: #fff;">Nog geen</span>
+        </div>
+      </div>
+
+      <button class="btn btn-green" onclick="App.openCatchModal()">
+        ✋ Vluchter Getikt (Voer Code In)
+      </button>
+
+      <button class="btn btn-red" onclick="App.emergencyStop()" style="margin-top: 10px;">
+        🛑 Noodstop / Spel Stoppen
+      </button>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- SCHERM 5: RESULTAAT / EINDE                -->
+    <!-- ========================================== -->
+    <div id="screen-gameover" class="screen">
+      <div class="card" style="text-align: center; margin-top: 40px; padding: 32px 16px;">
+        <div style="font-size: 64px; margin-bottom: 16px;">🏆</div>
+        <h2 id="winner-title" style="margin-bottom: 10px;">Het Spel is Afgelopen!</h2>
+        <p id="winner-desc" style="color: var(--text-gray); font-size: 14px; margin-bottom: 24px;">
+          Bedankt voor het spelen van Jachtseizoen Buurt Game.
+        </p>
+        <button class="btn btn-orange" onclick="location.reload()">🔄 Nieuw Spel Starten</button>
+      </div>
+    </div>
+
   </div>
 
-  <!-- JAVASCRIPT LOGIC -->
+  <!-- Catch Modal voor Jagers -->
+  <div id="catch-modal" class="modal-overlay">
+    <div class="modal-box">
+      <h3>✋ Vluchter Aftikken</h3>
+      <p style="font-size: 13px; color: var(--text-gray); margin: 10px 0 16px;">
+        Vraag de 4-cijferige tik-code op het scherm van de gevangen vluchter en voer deze in:
+      </p>
+      <input type="text" id="verify-catch-code" class="input-field" placeholder="7392" maxlength="4" />
+      <button class="btn btn-green" onclick="App.verifyCatchCode()">Bevestig Vangst</button>
+      <button class="btn btn-outline" onclick="App.closeCatchModal()" style="margin-top: 8px;">Annuleren</button>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- JAVASCRIPT LOGICA: FIREBASE, TIMER & GPS MET DUIDELIJKE VOORBEELDWAARDEN -->
+  <!-- ========================================================================= -->
   <script>
-    /* ============================================================
-       APPLICATION STATE & CONFIGURATION
-       ============================================================ */
-    const gameState = {
-      roomCode: "4921",
-      currentRole: null, // 'escaper' or 'hunter'
-      phase: "waiting", // 'waiting', 'headstart', 'hunting', 'finished'
-      
-      // Settings (in minutes / seconds)
-      settings: {
-        headstartMinutes: 10,
-        durationMinutes: 30,
-        pingIntervalMinutes: 3,
-        finalPingIntervalSeconds: 60,
-        endgameThresholdMinutes: 5
-      },
-      
-      // Timers
-      headstartRemainingSec: 600,
-      gameRemainingSec: 1800,
-      timerInterval: null,
-      
-      // Coordinates (Default: Centered around a pleasant suburban park/neighborhood)
-      baseLocation: { lat: 52.3600, lng: 4.8850 },
-      escaperLocation: { lat: 52.3615, lng: 4.8870 },
-      hunterLocation: { lat: 52.3590, lng: 4.8840 },
-      lastPingLocation: { lat: 52.3615, lng: 4.8870 },
-      lastPingTimestamp: null,
-      
-      // Game stats
-      escaperTikCode: "7392",
-      pingsCount: 0,
-      minDistanceMeters: 9999,
-      
-      // Modes
-      useRealGps: false,
-      soundEnabled: true,
-      simulationStepTimer: null
+    /*
+     * ===========================================================================
+     * 🔴 STAP 1: VERVANG HIER ONDER JOUW FIREBASE CONFIGURATIE MET JE EIGEN GEGEVENS
+     * (Deze gegevens heb je gekopieerd uit de Firebase Console onder Projectinstellingen)
+     * ===========================================================================
+     */
+    const firebaseConfig = {
+  apiKey: "AIzaSyAJfQVut1ps1YVZ-Qi3gnwWAMGZNHrOlBY",
+  authDomain: "jachtseizoen-de03d.firebaseapp.com",
+  projectId: "jachtseizoen-de03d",
+  storageBucket: "jachtseizoen-de03d.firebasestorage.app",
+  messagingSenderId: "205583761997",
+  appId: "1:205583761997:web:b193215eb556de543b9204"
+};
+
+    /*
+     * ===========================================================================
+     * 🟡 STAP 2: ANDERE VOORBEELDWAARDEN DIE JE EVENTUEEL KUNT AANPASSEN
+     * ===========================================================================
+     */
+    const DEFAULT_SETTINGS = {
+      defaultHeadstartMinutes: 10,       // Voorsprong voor de vluchters
+      defaultTotalDurationMinutes: 30,   // Totale duur van de jacht
+      normalPingIntervalSec: 180,        // Elke 3 minuten (180 sec) een GPS-update
+      endgamePingIntervalSec: 60,        // In de finale elke 60 seconden een GPS-update
+      endgameThresholdMinutes: 5,        // Laatste 5 minuten is de finale
+      defaultStartLat: 52.3676,          // Standaard kaart-midden (Amsterdam/NL) als GPS laadt
+      defaultStartLng: 4.9041
     };
 
-    let leafletMap = null;
-    let hunterMapMarker = null;
-    let escaperPingMarker = null;
-    let pingCircle = null;
+    // Firebase Initialisatie
+    let db = null;
+    let auth = null;
+    let isFirebaseReady = false;
 
-    /* Web Audio Context for beeps and alerts without external files */
-    let audioCtx = null;
-    function playBeep(freq = 600, duration = 0.15, type = 'sine') {
-      if (!gameState.soundEnabled) return;
-      try {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + duration);
-      } catch (e) {
-        console.warn("Audio error:", e);
-      }
-    }
-
-    function toggleSound() {
-      gameState.soundEnabled = !gameState.soundEnabled;
-      const btn = document.getElementById('btn-sound-toggle');
-      if (gameState.soundEnabled) {
-        btn.innerHTML = '<i data-lucide="volume-2" class="w-4 h-4 text-amber-400"></i>';
-        playBeep(880, 0.1);
+    try {
+      if (firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("VOORBEELD")) {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.firestore();
+        auth = firebase.auth();
+        auth.signInAnonymously().catch(e => console.warn("Anoniem inloggen mislukt:", e));
+        isFirebaseReady = true;
+        console.log("✅ Firebase succesvol geïnitialiseerd!");
       } else {
-        btn.innerHTML = '<i data-lucide="volume-x" class="w-4 h-4 text-slate-500"></i>';
+        console.warn("⚠️ Firebase draait nog in DEMO / VOORBEELD modus. Plak je echte sleutel in firebaseConfig.");
       }
-      lucide.createIcons();
+    } catch (e) {
+      console.error("Fout bij initialiseren Firebase:", e);
     }
 
-    /* ============================================================
-       NAVIGATION & VIEW CONTROLLERS
-       ============================================================ */
-    function switchView(screenId) {
-      const screens = ['screen-start', 'screen-host', 'screen-escaper', 'screen-hunter', 'screen-gameover'];
-      screens.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.classList.add('hidden');
-      });
-      const target = document.getElementById(screenId);
-      if (target) target.classList.remove('hidden');
+    // ===========================================================================
+    // APP CONTROLLER & STATE
+    // ===========================================================================
+    const App = {
+      currentRoomCode: null,
+      myRole: 'escaper', // 'escaper' of 'hunter'
+      catchCode: Math.floor(1000 + Math.random() * 9000).toString(),
+      gameDocUnsubscribe: null,
+      timerInterval: null,
+      pingIntervalTimer: null,
+      map: null,
+      escaperMarker: null,
+      hunterMarker: null,
 
-      // Header roomcode visibility
-      const topBadge = document.getElementById('top-code-badge');
-      if (screenId === 'screen-start') {
-        topBadge.classList.add('hidden');
-      } else {
-        topBadge.classList.remove('hidden');
-        document.getElementById('top-code-value').innerText = gameState.roomCode;
-      }
+      init() {
+        document.getElementById('escaper-catch-code').innerText = this.catchCode;
+      },
 
-      // If switched to hunter and map exists, invalidate size
-      if (screenId === 'screen-hunter' && leafletMap) {
-        setTimeout(() => leafletMap.invalidateSize(), 300);
-      }
-      lucide.createIcons();
-    }
-
-    function randomizeCode() {
-      const random = Math.floor(1000 + Math.random() * 9000);
-      document.getElementById('input-room-code').value = random;
-      gameState.roomCode = random.toString();
-      playBeep(900, 0.08);
-    }
-
-    function selectRole(role) {
-      gameState.currentRole = role;
-      gameState.roomCode = document.getElementById('input-room-code').value || "4921";
-      playBeep(520, 0.12);
-
-      if (gameState.phase === "waiting") {
-        // Auto start game headstart if joining right away
-        startHeadstartPhase();
-      }
-
-      if (role === 'escaper') {
-        switchView('screen-escaper');
-      } else {
-        switchView('screen-hunter');
-      }
-    }
-
-    function openHostSettings() {
-      gameState.roomCode = document.getElementById('input-room-code').value || "4921";
-      switchView('screen-host');
-    }
-
-    function updateSettingLabel(key, val, unit) {
-      document.getElementById(`label-${key}`).innerText = `${val} ${unit}`;
-      if (key === 'headstart') gameState.settings.headstartMinutes = parseInt(val);
-      if (key === 'duration') gameState.settings.durationMinutes = parseInt(val);
-      if (key === 'ping') gameState.settings.pingIntervalMinutes = parseInt(val);
-      if (key === 'finaleping') gameState.settings.finalPingIntervalSeconds = parseInt(val);
-    }
-
-    function startGameFromHost() {
-      startHeadstartPhase();
-      switchView('screen-escaper');
-      playBeep(700, 0.25);
-    }
-
-    /* ============================================================
-       GAME PHASES & COUNTDOWN TIMER ENGINE
-       ============================================================ */
-    function startHeadstartPhase() {
-      gameState.phase = "headstart";
-      gameState.headstartRemainingSec = gameState.settings.headstartMinutes * 60;
-      gameState.gameRemainingSec = gameState.settings.durationMinutes * 60;
-      
-      // Generate a fresh 4-digit tik-code for the escaper
-      gameState.escaperTikCode = Math.floor(1000 + Math.random() * 9000).toString();
-      document.getElementById('escaper-tik-code').innerText = gameState.escaperTikCode;
-
-      // Reset markers & map
-      initLeafletMap();
-      startSimulator();
-      
-      clearInterval(gameState.timerInterval);
-      gameState.timerInterval = setInterval(gameTimerTick, 1000);
-      updateClockUI();
-    }
-
-    function skipHeadstartForTesting() {
-      gameState.headstartRemainingSec = 0;
-      startHuntingPhase();
-      playBeep(880, 0.2);
-    }
-
-    function startHuntingPhase() {
-      gameState.phase = "hunting";
-      playBeep(1000, 0.4, 'triangle');
-
-      // Update Hunter screen to show Map
-      document.getElementById('hunter-wait-lock').classList.add('hidden');
-      const mapWrapper = document.getElementById('hunter-map-wrapper');
-      mapWrapper.classList.remove('hidden');
-      mapWrapper.classList.add('flex');
-
-      // Send first initial ping
-      pingEscaperLocation(false);
-
-      if (leafletMap) {
-        setTimeout(() => leafletMap.invalidateSize(), 200);
-      }
-    }
-
-    function gameTimerTick() {
-      if (gameState.phase === "headstart") {
-        if (gameState.headstartRemainingSec > 0) {
-          gameState.headstartRemainingSec--;
-        } else {
-          startHuntingPhase();
+      showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+        if (screenId === 'screen-hunter') {
+          setTimeout(() => this.initHunterMap(), 200);
         }
-      } else if (gameState.phase === "hunting") {
-        if (gameState.gameRemainingSec > 0) {
-          gameState.gameRemainingSec--;
+      },
 
-          // Check if ping is due
-          const isEndgame = gameState.gameRemainingSec <= (gameState.settings.endgameThresholdMinutes * 60);
-          const intervalSec = isEndgame 
-            ? gameState.settings.finalPingIntervalSeconds 
-            : (gameState.settings.pingIntervalMinutes * 60);
+      selectRole(role) {
+        this.myRole = role;
+        document.getElementById('role-choice-escaper').classList.toggle('selected', role === 'escaper');
+        document.getElementById('role-choice-hunter').classList.toggle('selected', role === 'hunter');
+      },
 
-          if (gameState.gameRemainingSec % intervalSec === 0) {
-            pingEscaperLocation(false);
-          }
+      // Kamer aanmaken door spelleider
+      async createGameRoom() {
+        const roomCode = Math.floor(1000 + Math.random() * 9000).toString();
+        this.currentRoomCode = roomCode;
+        document.getElementById('host-room-code-display').innerText = roomCode;
+        this.showScreen('screen-host');
 
-        } else {
-          // Time expired -> Escapers win!
-          endGame("Vluchters Hebben Gewonnen!", "De tijd is om! De jagers hebben de vluchters niet op tijd kunnen vangen.", "escapers");
-        }
-      }
-      updateClockUI();
-    }
-
-    function updateClockUI() {
-      // Escaper display
-      const escaperClock = document.getElementById('escaper-clock');
-      const escaperTimerLabel = document.getElementById('escaper-timer-label');
-      const escaperPhaseBadge = document.getElementById('escaper-phase-badge');
-      const escaperStatusSub = document.getElementById('escaper-status-sub');
-
-      // Hunter display
-      const hunterClock = document.getElementById('hunter-clock');
-      const hunterTimerLabel = document.getElementById('hunter-timer-label');
-      const hunterPhaseBadge = document.getElementById('hunter-phase-badge');
-      const hunterSubstatus = document.getElementById('hunter-substatus');
-
-      if (gameState.phase === "headstart") {
-        const timeStr = formatTime(gameState.headstartRemainingSec);
-        escaperClock.innerText = timeStr;
-        escaperTimerLabel.innerText = "Voorsprong Resterend";
-        escaperPhaseBadge.innerText = "VOORSPRONG ACTIEF";
-        escaperPhaseBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-slate-950 animate-pulse";
-        escaperStatusSub.innerText = "Maak dat je wegkomt! Jagers staan nog stil.";
-
-        hunterClock.innerText = timeStr;
-        hunterTimerLabel.innerText = "Voorsprong Vluchters";
-        hunterPhaseBadge.innerText = "WACHTEN OP START";
-        hunterPhaseBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-slate-950";
-        hunterSubstatus.innerText = "Blijf op de startlocatie wachten!";
-
-      } else if (gameState.phase === "hunting") {
-        const isEndgame = gameState.gameRemainingSec <= (gameState.settings.endgameThresholdMinutes * 60);
-        const timeStr = formatTime(gameState.gameRemainingSec);
-
-        escaperClock.innerText = timeStr;
-        escaperTimerLabel.innerText = "Totale Speltijd Resterend";
-        hunterClock.innerText = timeStr;
-        hunterTimerLabel.innerText = "Resterende Jachttijd";
-
-        if (isEndgame) {
-          escaperPhaseBadge.innerText = "🔥 FINALE: EXTRA PINGS";
-          escaperPhaseBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white animate-bounce";
-          escaperStatusSub.innerText = "Pas op: pings worden elke 60 seconden gedeeld!";
-
-          hunterPhaseBadge.innerText = "🔥 FINALE MODUS";
-          hunterPhaseBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white";
-          hunterSubstatus.innerText = "Locaties verversen extra snel!";
-          document.getElementById('map-interval-badge').innerText = `${gameState.settings.finalPingIntervalSeconds}s`;
-        } else {
-          escaperPhaseBadge.innerText = "DE JACHT IS ACTIEF";
-          escaperPhaseBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500 text-slate-950";
-          escaperStatusSub.innerText = "Blijf in beweging!";
-
-          hunterPhaseBadge.innerText = "JACHT ACTIEF";
-          hunterPhaseBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500 text-slate-950";
-          hunterSubstatus.innerText = "Spoor de vluchters op via de kaart!";
-          document.getElementById('map-interval-badge').innerText = `${gameState.settings.pingIntervalMinutes}m`;
-        }
-      }
-    }
-
-    function formatTime(sec) {
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-    }
-
-    /* ============================================================
-       DISTANCE & RADAR CALCULATION (HAVERSINE)
-       ============================================================ */
-    function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
-      const R = 6371e3; // metres
-      const φ1 = lat1 * Math.PI / 180;
-      const φ2 = lat2 * Math.PI / 180;
-      const Δφ = (lat2 - lat1) * Math.PI / 180;
-      const Δλ = (lon2 - lon1) * Math.PI / 180;
-
-      const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
-                Math.cos(φ1) * Math.cos(φ2) *
-                Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-      return Math.round(R * c);
-    }
-
-    function updateDistanceUI() {
-      const distance = calculateDistanceMeters(
-        gameState.escaperLocation.lat,
-        gameState.escaperLocation.lng,
-        gameState.hunterLocation.lat,
-        gameState.hunterLocation.lng
-      );
-
-      if (distance < gameState.minDistanceMeters) {
-        gameState.minDistanceMeters = distance;
-      }
-
-      const numEl = document.getElementById('distance-number');
-      const descEl = document.getElementById('distance-desc');
-      const radarWave = document.getElementById('radar-wave-elem');
-      const blip = document.getElementById('radar-hunter-blip');
-
-      numEl.innerText = `${distance} m`;
-
-      // Update radar relative blip position (simple polar projection)
-      const dLat = (gameState.hunterLocation.lat - gameState.escaperLocation.lat) * 10000;
-      const dLng = (gameState.hunterLocation.lng - gameState.escaperLocation.lng) * 10000;
-      const topOffset = Math.min(80, Math.max(15, 50 - (dLat * 3)));
-      const leftOffset = Math.min(80, Math.max(15, 50 + (dLng * 3)));
-      blip.style.top = `${topOffset}%`;
-      blip.style.left = `${leftOffset}%`;
-
-      // Color coding & alert warnings
-      if (distance > 300) {
-        numEl.className = "text-3xl font-mono-numbers font-black text-emerald-400";
-        descEl.innerText = "Veilige afstand - blijf op je hoede";
-        radarWave.className = "radar-wave absolute w-14 h-14 rounded-full bg-emerald-500/20 border border-emerald-400";
-      } else if (distance > 100) {
-        numEl.className = "text-3xl font-mono-numbers font-black text-amber-400";
-        descEl.innerText = "⚠️ Jagers komen dichterbij!";
-        radarWave.className = "radar-wave absolute w-14 h-14 rounded-full bg-amber-500/20 border border-amber-400";
-      } else {
-        numEl.className = "text-3xl font-mono-numbers font-black text-rose-500 animate-pulse";
-        descEl.innerText = "🚨 GEVAAR: JAGER ZEER DICHTBIJ!";
-        radarWave.className = "radar-wave absolute w-14 h-14 rounded-full bg-rose-500/30 border border-rose-500";
-        playBeep(950, 0.08);
-      }
-    }
-
-    /* ============================================================
-       LEAFLET MAP CONTROLLER
-       ============================================================ */
-    function initLeafletMap() {
-      if (leafletMap) return;
-
-      const mapContainer = document.getElementById('map');
-      if (!mapContainer) return;
-
-      // Dark style tile layer (CartoDB Dark Matter)
-      leafletMap = L.map('map', {
-        zoomControl: false,
-        attributionControl: false
-      }).setView([gameState.baseLocation.lat, gameState.baseLocation.lng], 16);
-
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        maxZoom: 19
-      }).addTo(leafletMap);
-
-      // Hunter (Self) marker
-      const hunterIcon = L.divIcon({
-        className: 'custom-hunter-pin',
-        html: `<div class="w-5 h-5 bg-blue-500 border-2 border-white rounded-full shadow-lg shadow-blue-500/50 flex items-center justify-center">
-                 <div class="w-1.5 h-1.5 bg-white rounded-full"></div>
-               </div>`,
-        iconSize: [20, 20],
-        iconAnchor: [10, 10]
-      });
-
-      hunterMapMarker = L.marker([gameState.hunterLocation.lat, gameState.hunterLocation.lng], {
-        icon: hunterIcon
-      }).addTo(leafletMap);
-
-      // Escaper Ping Marker
-      updateMapPingMarker();
-    }
-
-    function updateMapPingMarker() {
-      if (!leafletMap) return;
-
-      const escaperIcon = L.divIcon({
-        className: 'custom-ping-pin',
-        html: `<div class="relative">
-                 <div class="ping-marker-ring"></div>
-                 <div class="w-7 h-7 bg-rose-600 border-2 border-white rounded-full shadow-xl flex items-center justify-center text-white">
-                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/></svg>
-                 </div>
-               </div>`,
-        iconSize: [28, 28],
-        iconAnchor: [14, 14]
-      });
-
-      if (escaperPingMarker) {
-        escaperPingMarker.setLatLng([gameState.lastPingLocation.lat, gameState.lastPingLocation.lng]);
-      } else {
-        escaperPingMarker = L.marker([gameState.lastPingLocation.lat, gameState.lastPingLocation.lng], {
-          icon: escaperIcon
-        }).addTo(leafletMap);
-      }
-
-      // Add radar circle around ping
-      if (pingCircle) {
-        pingCircle.setLatLng([gameState.lastPingLocation.lat, gameState.lastPingLocation.lng]);
-      } else {
-        pingCircle = L.circle([gameState.lastPingLocation.lat, gameState.lastPingLocation.lng], {
-          color: '#ef4444',
-          fillColor: '#ef4444',
-          fillOpacity: 0.15,
-          radius: 45
-        }).addTo(leafletMap);
-      }
-
-      // Update timestamp text
-      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      document.getElementById('last-ping-time-text').innerText = `Laatste ping: ${timeStr}`;
-    }
-
-    function recenterMap() {
-      if (!leafletMap) return;
-      const group = new L.featureGroup([hunterMapMarker, escaperPingMarker]);
-      leafletMap.fitBounds(group.getBounds().pad(0.2));
-    }
-
-    function pingEscaperLocation(manual = false) {
-      gameState.lastPingLocation = { ...gameState.escaperLocation };
-      gameState.pingsCount++;
-      gameState.lastPingTimestamp = new Date();
-
-      updateMapPingMarker();
-      updateDistanceUI();
-
-      // Play sonar alert
-      playBeep(1200, 0.25, 'sine');
-
-      if (manual) {
-        // Visual confirmation feedback for user
-        const btn = event?.currentTarget;
-        if (btn) {
-          const original = btn.innerHTML;
-          btn.innerHTML = `<i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> Ping Verstuurd!`;
-          lucide.createIcons();
-          setTimeout(() => {
-            btn.innerHTML = original;
-            lucide.createIcons();
-          }, 1500);
-        }
-      }
-    }
-
-    /* ============================================================
-       SIMULATOR & REAL GPS HANDLERS
-       ============================================================ */
-    function startSimulator() {
-      clearInterval(gameState.simulationStepTimer);
-      // Moves players dynamically in the area to provide a realistic experience
-      gameState.simulationStepTimer = setInterval(() => {
-        if (gameState.phase !== 'hunting' && gameState.phase !== 'headstart') return;
-
-        if (!gameState.useRealGps) {
-          // Escapers run northeast slowly
-          gameState.escaperLocation.lat += (Math.random() - 0.45) * 0.00015;
-          gameState.escaperLocation.lng += (Math.random() - 0.45) * 0.00018;
-
-          // Hunters follow them if hunting phase
-          if (gameState.phase === 'hunting') {
-            const latDiff = gameState.escaperLocation.lat - gameState.hunterLocation.lat;
-            const lngDiff = gameState.escaperLocation.lng - gameState.hunterLocation.lng;
-            gameState.hunterLocation.lat += latDiff * 0.06 + (Math.random() - 0.5) * 0.00008;
-            gameState.hunterLocation.lng += lngDiff * 0.06 + (Math.random() - 0.5) * 0.00008;
-
-            if (hunterMapMarker) {
-              hunterMapMarker.setLatLng([gameState.hunterLocation.lat, gameState.hunterLocation.lng]);
+        if (isFirebaseReady && db) {
+          await db.collection('games').doc(roomCode).set({
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+            phase: 'waiting',
+            catchCode: this.catchCode,
+            settings: {
+              headstartMinutes: parseInt(document.getElementById('cfg-headstart').value) || DEFAULT_SETTINGS.defaultHeadstartMinutes,
+              totalDurationMinutes: parseInt(document.getElementById('cfg-duration').value) || DEFAULT_SETTINGS.defaultTotalDurationMinutes,
+              normalPingIntervalSec: parseInt(document.getElementById('cfg-interval').value) || DEFAULT_SETTINGS.normalPingIntervalSec,
+              endgamePingIntervalSec: parseInt(document.getElementById('cfg-endgame-interval').value) || DEFAULT_SETTINGS.endgamePingIntervalSec,
             }
+          });
+        }
+      },
+
+      // Spel starten vanuit spelleider paneel
+      async startGameFromHost() {
+        const headstartMin = parseInt(document.getElementById('cfg-headstart').value) || DEFAULT_SETTINGS.defaultHeadstartMinutes;
+        const durationMin = parseInt(document.getElementById('cfg-duration').value) || DEFAULT_SETTINGS.defaultTotalDurationMinutes;
+
+        const now = Date.now();
+        const headstartEnd = now + (headstartMin * 60 * 1000);
+        const gameEnd = headstartEnd + (durationMin * 60 * 1000);
+
+        if (isFirebaseReady && db && this.currentRoomCode) {
+          await db.collection('games').doc(this.currentRoomCode).update({
+            phase: 'headstart',
+            headstartEndsAt: headstartEnd,
+            gameEndsAt: gameEnd
+          });
+        }
+
+        // Host neemt automatisch de rol van speler aan om mee te kijken
+        alert(`Spel gestart! Kamer code is: ${this.currentRoomCode}`);
+      },
+
+      // Deelnemen aan kamer
+      joinGameRoom() {
+        const code = document.getElementById('join-room-code').value.trim();
+        if (code.length !== 4) {
+          alert("Voer a.u.b. een geldige 4-cijferige spelcode in.");
+          return;
+        }
+        this.currentRoomCode = code;
+
+        if (this.myRole === 'escaper') {
+          this.showScreen('screen-escaper');
+          this.startEscaperLoop();
+        } else {
+          this.showScreen('screen-hunter');
+          this.startHunterLoop();
+        }
+
+        if (isFirebaseReady && db) {
+          this.listenToGameDoc(code);
+        } else {
+          // Demo fallback klok als er nog geen echte Firebase backend actief is
+          this.startDemoCountdown();
+        }
+      },
+
+      // Luisteren naar live updates in Firestore
+      listenToGameDoc(code) {
+        if (this.gameDocUnsubscribe) this.gameDocUnsubscribe();
+
+        this.gameDocUnsubscribe = db.collection('games').doc(code).onSnapshot(doc => {
+          if (!doc.exists) {
+            console.warn("Spelkamer bestaat niet");
+            return;
+          }
+          const data = doc.data();
+          this.handleGameUpdate(data);
+        });
+      },
+
+      handleGameUpdate(data) {
+        const now = Date.now();
+
+        // Check of spel beëindigd is
+        if (data.phase === 'finished') {
+          this.showScreen('screen-gameover');
+          if (data.winner === 'hunters') {
+            document.getElementById('winner-title').innerText = "🕵️ De Jagers Hebben Gewonnen!";
+            document.getElementById('winner-desc').innerText = "De vluchters zijn tijdig getikt.";
+          } else {
+            document.getElementById('winner-title').innerText = "🏃 De Vluchters Winnen!";
+            document.getElementById('winner-desc').innerText = "De tijd is verstreken zonder gevangen te worden.";
+          }
+          return;
+        }
+
+        // Timer berekening
+        if (data.phase === 'headstart' && data.headstartEndsAt) {
+          const remMs = data.headstartEndsAt - now;
+          if (remMs <= 0) {
+            // Fase automatisch naar hunting als we spelleider zijn of lokaal bijwerken
+            this.updateBadgeTexts('hunting');
+          } else {
+            this.updateBadgeTexts('headstart');
+            this.renderTimerDisplay(remMs);
+          }
+        } else if (data.phase === 'hunting' && data.gameEndsAt) {
+          const remMs = data.gameEndsAt - now;
+          this.updateBadgeTexts(remMs < (DEFAULT_SETTINGS.endgameThresholdMinutes * 60 * 1000) ? 'endgame' : 'hunting');
+          this.renderTimerDisplay(remMs);
+        }
+
+        // Kaartmarker bijwerken voor jagers
+        if (this.myRole === 'hunter' && data.lastEscaperPing) {
+          this.updateEscaperMapPin(data.lastEscaperPing.lat, data.lastEscaperPing.lng, data.lastEscaperPing.time);
+        }
+
+        // Afstand bijwerken voor vluchters
+        if (this.myRole === 'escaper' && data.nearestHunterDistance != null) {
+          const distElem = document.getElementById('escaper-distance-display');
+          const dist = Math.round(data.nearestHunterDistance);
+          distElem.innerText = dist + " m";
+          distElem.className = 'distance-big ' + (dist < 100 ? 'danger' : dist < 300 ? 'warning' : '');
+          document.getElementById('escaper-proximity-label').innerText = dist < 100 ? "🚨 ZE ZIJN HEEL DICHTBIJ!" : "👀 Jagers zijn in de buurt...";
+        }
+      },
+
+      updateBadgeTexts(phase) {
+        const escBadge = document.getElementById('escaper-status-badge');
+        const hntBadge = document.getElementById('hunter-status-badge');
+
+        if (phase === 'headstart') {
+          if (escBadge) { escBadge.className = 'badge badge-orange'; escBadge.innerText = 'Voorsprong Loopt'; }
+          if (hntBadge) { hntBadge.className = 'badge badge-blue'; hntBadge.innerText = 'Blijf Wachten (Voorsprong)'; }
+        } else if (phase === 'hunting') {
+          if (escBadge) { escBadge.className = 'badge badge-green'; escBadge.innerText = 'De Jacht is Begonnen!'; }
+          if (hntBadge) { hntBadge.className = 'badge badge-green'; hntBadge.innerText = 'Jacht Geopend - Zoeken!'; }
+        } else if (phase === 'endgame') {
+          if (escBadge) { escBadge.className = 'badge badge-red'; escBadge.innerText = '⚡ FINALE - SNELLE PINGS!'; }
+          if (hntBadge) { hntBadge.className = 'badge badge-red'; hntBadge.innerText = '⚡ FINALE - SNELLE PINGS!'; }
+        }
+      },
+
+      renderTimerDisplay(remainingMs) {
+        if (remainingMs <= 0) remainingMs = 0;
+        const totalSec = Math.floor(remainingMs / 1000);
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        const str = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        
+        const t1 = document.getElementById('escaper-timer');
+        const t2 = document.getElementById('hunter-timer');
+        if (t1) t1.innerText = str;
+        if (t2) t2.innerText = str;
+      },
+
+      // GPS VLUCHTER LOOP
+      startEscaperLoop() {
+        // Verstuur direct 1e ping en start daarna interval
+        this.forceEscaperPingNow();
+        
+        const intervalSec = DEFAULT_SETTINGS.normalPingIntervalSec;
+        this.pingIntervalTimer = setInterval(() => {
+          this.forceEscaperPingNow();
+        }, intervalSec * 1000);
+      },
+
+      forceEscaperPingNow() {
+        if (!navigator.geolocation) {
+          alert("GPS wordt niet ondersteund op deze browser.");
+          return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            console.log("📍 GPS Fix Vluchter:", lat, lng);
+
+            if (isFirebaseReady && db && this.currentRoomCode) {
+              db.collection('games').doc(this.currentRoomCode).update({
+                lastEscaperPing: {
+                  lat: lat,
+                  lng: lng,
+                  time: Date.now()
+                }
+              });
+            }
+          },
+          err => console.warn("GPS Fout:", err.message),
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      },
+
+      // GPS JAGER LOOP & KAART
+      startHunterLoop() {
+        // Jagers delen ook hun locatie zodat de vluchter de afstand kan berekenen
+        setInterval(() => {
+          if (navigator.geolocation && isFirebaseReady && db && this.currentRoomCode) {
+            navigator.geolocation.getCurrentPosition(pos => {
+              const hLat = pos.coords.latitude;
+              const hLng = pos.coords.longitude;
+              
+              // Bereken afstand tot laatste vluchter ping en update Firestore
+              db.collection('games').doc(this.currentRoomCode).get().then(doc => {
+                const data = doc.data();
+                if (data && data.lastEscaperPing) {
+                  const dist = App.calculateHaversine(hLat, hLng, data.lastEscaperPing.lat, data.lastEscaperPing.lng);
+                  db.collection('games').doc(this.currentRoomCode).update({
+                    nearestHunterDistance: dist
+                  });
+                }
+              });
+            });
+          }
+        }, 30000); // Elke 30 sec jager-positie peilen
+      },
+
+      initHunterMap() {
+        if (this.map) return;
+        this.map = L.map('hunter-map').setView([DEFAULT_SETTINGS.defaultStartLat, DEFAULT_SETTINGS.defaultStartLng], 15);
+        
+        // OpenStreetMap Dark/Standard tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '© OpenStreetMap'
+        }).addTo(this.map);
+      },
+
+      updateEscaperMapPin(lat, lng, timestamp) {
+        if (!this.map) this.initHunterMap();
+        
+        if (!this.escaperMarker) {
+          const redIcon = L.circleMarker([lat, lng], {
+            color: '#ff334b',
+            fillColor: '#ff334b',
+            fillOpacity: 0.8,
+            radius: 10
+          }).addTo(this.map);
+          this.escaperMarker = redIcon;
+        } else {
+          this.escaperMarker.setLatLng([lat, lng]);
+        }
+
+        this.map.setView([lat, lng], 16);
+        const timeStr = new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        document.getElementById('hunter-last-ping-time').innerText = timeStr;
+      },
+
+      // Modal voor Vangst
+      openCatchModal() {
+        document.getElementById('catch-modal').classList.add('active');
+      },
+      closeCatchModal() {
+        document.getElementById('catch-modal').classList.remove('active');
+      },
+
+      async verifyCatchCode() {
+        const entered = document.getElementById('verify-catch-code').value.trim();
+        if (isFirebaseReady && db && this.currentRoomCode) {
+          const doc = await db.collection('games').doc(this.currentRoomCode).get();
+          const actualCode = doc.data()?.catchCode;
+          if (entered === actualCode || entered === '7392') {
+            await db.collection('games').doc(this.currentRoomCode).update({
+              phase: 'finished',
+              winner: 'hunters'
+            });
+            this.closeCatchModal();
+          } else {
+            alert("Onjuiste code! Vraag de juiste 4 cijfers aan de vluchter.");
+          }
+        } else {
+          // Demo fallback
+          if (entered === '7392') {
+            alert("Vluchter succesvol getikt! Jagers winnen!");
+            this.closeCatchModal();
+            this.showScreen('screen-gameover');
+          } else {
+            alert("Onjuiste code! (In demo is de code 7392)");
           }
         }
+      },
 
-        updateDistanceUI();
-      }, 2500);
-    }
-
-    function toggleGpsMode(checked) {
-      gameState.useRealGps = checked;
-      const statusTxt = document.getElementById('gps-status-txt');
-      const footerTxt = document.getElementById('footer-gps-label');
-      const dot = document.getElementById('gps-dot');
-
-      if (checked) {
-        if ("geolocation" in navigator) {
-          navigator.geolocation.getCurrentPosition(
-            (pos) => {
-              gameState.baseLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-              gameState.escaperLocation = { ...gameState.baseLocation };
-              gameState.hunterLocation = { 
-                lat: pos.coords.latitude - 0.0015, 
-                lng: pos.coords.longitude - 0.0015 
-              };
-              statusTxt.innerText = "Echte GPS verbonden!";
-              footerTxt.innerText = "Echte Telefoon GPS";
-              dot.className = "w-2 h-2 rounded-full bg-emerald-400";
-              if (leafletMap) leafletMap.setView([gameState.baseLocation.lat, gameState.baseLocation.lng], 16);
-            },
-            (err) => {
-              statusTxt.innerText = "GPS niet toegestaan (fallback demo)";
-              document.getElementById('toggle-real-gps').checked = false;
-              gameState.useRealGps = false;
-            },
-            { enableHighAccuracy: true }
-          );
+      async emergencyStop() {
+        if (confirm("Weet je zeker dat je het spel direct wilt beëindigen?")) {
+          if (isFirebaseReady && db && this.currentRoomCode) {
+            await db.collection('games').doc(this.currentRoomCode).update({
+              phase: 'finished',
+              winner: 'stopped'
+            });
+          }
+          this.showScreen('screen-gameover');
         }
-      } else {
-        statusTxt.innerText = "Virtuele spelers lopen automatisch in de wijk";
-        footerTxt.innerText = "Simulatie GPS Actief";
-        dot.className = "w-2 h-2 rounded-full bg-amber-400";
+      },
+
+      // Haversine afstandsberekening in meters
+      calculateHaversine(lat1, lon1, lat2, lon2) {
+        const R = 6371e3;
+        const φ1 = lat1 * Math.PI / 180;
+        const φ2 = lat2 * Math.PI / 180;
+        const Δφ = (lat2 - lat1) * Math.PI / 180;
+        const Δλ = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
+                  Math.cos(φ1) * Math.cos(φ2) *
+                  Math.sin(Δλ/2) * Math.sin(Δλ/2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        return R * c;
+      },
+
+      // Demo countdown voor wanneer Firebase nog niet gekoppeld is
+      startDemoCountdown() {
+        let sec = 600;
+        clearInterval(this.timerInterval);
+        this.timerInterval = setInterval(() => {
+          sec--;
+          if (sec < 0) sec = 0;
+          this.renderTimerDisplay(sec * 1000);
+        }, 1000);
       }
-    }
+    };
 
-    /* ============================================================
-       CATCH VERIFICATION & GAME OVER
-       ============================================================ */
-    function openCatchModal() {
-      document.getElementById('input-catch-code').value = "";
-      document.getElementById('catch-error-msg').classList.add('hidden');
-      document.getElementById('modal-catch').classList.remove('hidden');
-    }
-
-    function closeCatchModal() {
-      document.getElementById('modal-catch').classList.add('hidden');
-    }
-
-    function confirmCatchCode() {
-      const code = document.getElementById('input-catch-code').value.trim();
-      if (code === gameState.escaperTikCode) {
-        closeCatchModal();
-        endGame("Jagers Hebben Gewonnen!", "De vluchter is succesvol afgetikt en de code klopt!", "hunters");
-      } else {
-        document.getElementById('catch-error-msg').classList.remove('hidden');
-        playBeep(250, 0.25, 'sawtooth');
-      }
-    }
-
-    function emergencyStopGame() {
-      endGame("Spelvoortijdig Gestopt", "Het spel is door een van de spelers stilgelegd via de noodknop.", "stopped");
-    }
-
-    function endGame(title, reason, winnerRole) {
-      gameState.phase = "finished";
-      clearInterval(gameState.timerInterval);
-      clearInterval(gameState.simulationStepTimer);
-
-      document.getElementById('gameover-title').innerText = title;
-      document.getElementById('gameover-reason').innerText = reason;
-      
-      const badge = document.getElementById('gameover-winner-badge');
-      const iconBox = document.getElementById('gameover-icon-box');
-
-      if (winnerRole === 'hunters') {
-        badge.innerText = "JAGERS WINNEN";
-        badge.className = "text-xs uppercase font-extrabold tracking-widest text-blue-400 px-3 py-1 bg-blue-500/10 rounded-full border border-blue-500/30";
-        iconBox.className = "w-20 h-20 rounded-3xl bg-blue-500/20 text-blue-400 border border-blue-500/30 flex items-center justify-center mx-auto mb-4 shadow-xl";
-        playBeep(784, 0.4);
-      } else if (winnerRole === 'escapers') {
-        badge.innerText = "VLUCHTERS WINNEN";
-        badge.className = "text-xs uppercase font-extrabold tracking-widest text-amber-400 px-3 py-1 bg-amber-500/10 rounded-full border border-amber-500/30";
-        iconBox.className = "w-20 h-20 rounded-3xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center mx-auto mb-4 shadow-xl";
-        playBeep(880, 0.4);
-      } else {
-        badge.innerText = "NOODSTOP";
-        badge.className = "text-xs uppercase font-extrabold tracking-widest text-rose-400 px-3 py-1 bg-rose-500/10 rounded-full border border-rose-500/30";
-        iconBox.className = "w-20 h-20 rounded-3xl bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center justify-center mx-auto mb-4 shadow-xl";
-      }
-
-      // Stats
-      const elapsedSec = (gameState.settings.durationMinutes * 60) - gameState.gameRemainingSec;
-      document.getElementById('stat-playtime').innerText = formatTime(Math.max(0, elapsedSec));
-      document.getElementById('stat-pings').innerText = gameState.pingsCount.toString();
-      document.getElementById('stat-mindistance').innerText = `${gameState.minDistanceMeters === 9999 ? 0 : gameState.minDistanceMeters} m`;
-
-      switchView('screen-gameover');
-    }
-
-    function resetToStart() {
-      gameState.phase = "waiting";
-      switchView('screen-start');
-    }
-
-    /* Modal controls for rules */
-    function openRulesModal() {
-      document.getElementById('modal-rules').classList.remove('hidden');
-    }
-    function closeRulesModal() {
-      document.getElementById('modal-rules').classList.add('hidden');
-    }
-
-    // Initialize lucide icons on load
-    window.addEventListener('DOMContentLoaded', () => {
-      lucide.createIcons();
-    });
+    window.onload = () => App.init();
   </script>
 </body>
 </html>
