@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Jachtseizoen Buurt Game v0.1.5</title>
+  <title>Jachtseizoen Buurt Game v0.1.6</title>
   
   <!-- Leaflet CSS voor interactieve open street map -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -199,6 +199,25 @@
     }
     .ping-countdown-val { font-size: 24px; font-weight: 900; color: var(--primary-blue); font-variant-numeric: tabular-nums; }
 
+    .zone-alert-card {
+      display: none;
+      background: rgba(255, 119, 0, 0.16);
+      border: 1.5px solid var(--primary-orange);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffcc99;
+      text-align: center;
+    }
+    .zone-alert-card.active { display: block; }
+    .zone-alert-card.outside {
+      background: rgba(255, 51, 75, 0.22);
+      border-color: var(--primary-red);
+      color: #ff99a6;
+    }
+
     .btn {
       width: 100%;
       padding: 15px;
@@ -333,14 +352,6 @@
       margin-bottom: 12px;
       scrollbar-width: thin;
     }
-    .escapers-scroll-bar::-webkit-scrollbar {
-      height: 5px;
-    }
-    .escapers-scroll-bar::-webkit-scrollbar-thumb {
-      background: #333b4d;
-      border-radius: 999px;
-    }
-
     .escaper-chip {
       flex: 0 0 auto;
       background: var(--card-bg);
@@ -581,7 +592,7 @@
         </div>
       </div>
 
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.5</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.6</div>
     </div>
 
     <!-- SCHERM 2: LOBBY (VOOR START & REMATCH) -->
@@ -620,7 +631,7 @@
         </div>
       </div>
 
-      <!-- SPELLEIDER STARTKNOP (DYNAMISCHE VOORSPRONG TEKST) -->
+      <!-- SPELLEIDER STARTKNOP -->
       <div id="lobby-leader-start-box" style="display:none; margin-top:4px;">
         <button id="lobby-start-game-btn" class="btn btn-orange" onclick="App.startRoundFromLobby()">
           ▶️ Start Spel (Start 5 min Voorsprong)
@@ -633,10 +644,10 @@
       <button class="btn btn-outline" onclick="App.leaveCurrentRoom()" style="margin-top: 12px;">
         🚪 Kamer Verlaten
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.5</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.6</div>
     </div>
 
-    <!-- SCHERM 3: INSTELLINGEN BEWERKEN (ALLE TIJDEN ALS PULLDOWN MET GANGBARE WAARDEN) -->
+    <!-- SCHERM 3: INSTELLINGEN BEWERKEN (ALLE OUDE & NIEUWE PARAMETERS) -->
     <div id="screen-settings" class="screen">
       <div class="badge badge-orange">👑 Spelinstellingen Bewerken</div>
 
@@ -701,19 +712,70 @@
         <label style="font-size: 12px; color: var(--text-gray); display:block; margin-bottom:4px;">Max vluchters in kamer:</label>
         <input type="number" id="cfg-max-escapers" class="input-field compact-input" value="8" min="1" max="30" />
 
+        <hr style="border-color: var(--card-border); margin: 12px 0;" />
+        <h4 style="margin-bottom: 8px;">Showdown, Nabijheid &amp; Overgave</h4>
+
+        <!-- 1. NABIJHEID TIK-KNOP -->
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">🎯 Nabijheid / "In het vizier"</div>
+            <div class="setting-sub">Snelle tik-knop zodra jager dichtbij is</div>
+          </div>
+          <input type="checkbox" id="cfg-proximity-catch" class="toggle-switch" checked onchange="App.toggleProximityOptionsUI()" />
+        </div>
+
+        <div id="proximity-radius-wrap" style="margin-bottom: 8px;">
+          <label style="font-size: 12px; color: var(--text-gray); display:block; margin-bottom:4px;">Nabijheidsstraal (meters):</label>
+          <input type="number" id="cfg-proximity-meters" class="input-field compact-input" value="15" min="5" max="100" />
+        </div>
+
+        <!-- 2. KRIMPINDE SPEELZONE (SHOWDOWN) -->
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">⭕ Krimpende speelzone (Showdown)</div>
+            <div class="setting-sub">Speelveld krimpt in de laatste minuten</div>
+          </div>
+          <input type="checkbox" id="cfg-shrinking-zone" class="toggle-switch" onchange="App.toggleShrinkingZoneUI()" />
+        </div>
+
+        <div id="shrinking-zone-wrap" style="display:none; margin-bottom: 8px;">
+          <label style="font-size: 12px; color: var(--text-gray); display:block; margin-bottom:4px;">Beginstraal speelzone (meters):</label>
+          <input type="number" id="cfg-zone-start-meters" class="input-field compact-input" value="600" min="100" max="5000" />
+          <label style="font-size: 12px; color: var(--text-gray); display:block; margin-bottom:4px;">Eindstraal finale-cirkel (meters):</label>
+          <input type="number" id="cfg-zone-end-meters" class="input-field compact-input" value="150" min="30" max="1000" />
+          <label style="font-size: 12px; color: var(--text-gray); display:block; margin-bottom:4px;">Start krimp in laatste (minuten):</label>
+          <input type="number" id="cfg-zone-shrink-mins" class="input-field compact-input" value="5" min="1" max="30" />
+          <button type="button" class="btn btn-outline btn-small" onclick="App.setZoneCenterFromHost()" style="width:100%; margin-bottom:6px;">
+            📍 Zet middelpunt speelzone op mijn huidige GPS
+          </button>
+          <div id="zone-center-status" style="font-size:11px; color:var(--text-gray); text-align:center;">
+            Middelpunt: standaard jouw GPS-positie
+          </div>
+        </div>
+
+        <!-- 3. OVERGAVE KNOP VOOR VLUCHTERS -->
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">🏳️ Vrijwillige overgave</div>
+            <div class="setting-sub">Vluchters kunnen zichzelf veilig aangeven</div>
+          </div>
+          <input type="checkbox" id="cfg-allow-surrender" class="toggle-switch" checked />
+        </div>
+
         <button class="btn btn-green" onclick="App.saveSettingsToLobby()" style="margin-top: 10px;">
           💾 Instellingen Opslaan in Lobby
         </button>
       </div>
 
       <button class="btn btn-outline" onclick="App.showScreen('screen-lobby')" style="margin-top: auto;">⬅️ Terug naar Lobby</button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.5</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.6</div>
     </div>
 
     <!-- SCHERM 4: VLUCHTER TIJDENS HET SPEL -->
     <div id="screen-escaper" class="screen">
       <div id="escaper-status-badge" class="badge badge-orange">Voorsprong Loopt</div>
       <div id="escaper-caught-banner" class="caught-alert-banner"></div>
+      <div id="escaper-zone-alert" class="zone-alert-card"></div>
       
       <div class="safety-banner" style="margin-bottom: 8px;">
         <span>🛑</span>
@@ -762,7 +824,7 @@
       <button class="btn btn-red" onclick="App.leaveCurrentRoom()" style="margin-top: 8px;">
         🚪 Spel Verlaten
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.5</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.6</div>
     </div>
 
     <!-- SCHERM 5: JAGER TIJDENS HET SPEL -->
@@ -770,6 +832,7 @@
       <div id="hunter-status-badge" class="badge badge-blue">Wachtstand (Voorsprong)</div>
       <div id="hunter-leader-info" style="text-align:center; font-size:12px; margin-bottom:8px; color:#ffb366;"></div>
       <div id="hunter-caught-banner" class="caught-alert-banner"></div>
+      <div id="hunter-zone-alert" class="zone-alert-card"></div>
 
       <div class="timer-container" style="margin-bottom: 8px;">
         <div id="hunter-timer" class="timer-val">--:--</div>
@@ -832,6 +895,11 @@
         </div>
       </div>
 
+      <!-- SNELLE TIK-KNOP BIJ NABIJHEID -->
+      <button id="proximity-quick-catch-btn" class="btn btn-orange" onclick="App.quickProximityCatch()" style="display:none; margin-bottom: 8px;">
+        🎯 Vluchter in de buurt — tik nu!
+      </button>
+
       <button class="btn btn-green" onclick="App.openCatchModal()" style="margin-bottom:8px;">
         ✋ Vluchter Getikt (Voer Code In)
       </button>
@@ -843,7 +911,7 @@
       <button class="btn btn-outline" onclick="App.leaveCurrentRoom()">
         🚪 Spel Verlaten
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.5</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.6</div>
     </div>
 
     <!-- SCHERM 6: RESULTAAT / STATUS SCHERM DETAILS -->
@@ -873,7 +941,7 @@
           🚪 Kamer Helemaal Verlaten
         </button>
       </div>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.5</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.6</div>
     </div>
 
     <!-- SCHERM 7: BEHEERDERS PANEEL -->
@@ -901,9 +969,28 @@
       <button class="btn btn-outline" onclick="App.showScreen('screen-start')" style="margin-top:auto;">
         ⬅️ Sluit Beheer
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.5</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.6</div>
     </div>
 
+  </div>
+
+  <!-- POP-UP MODAL: MAX KAMERS OVERSCHREDEN (MET VERWIJDEROPTIE) -->
+  <div id="limit-modal" class="modal-overlay">
+    <div class="modal-box">
+      <div style="font-size:36px; margin-bottom:6px;">⚠️</div>
+      <h3 style="color:var(--primary-red); margin-bottom:8px;">Kamers-Limiet Bereikt</h3>
+      <p id="limit-modal-text" style="font-size:13px; color:#fff; margin-bottom:16px; line-height:1.4;">
+        Je mag niet in meer dan 3 kamers tegelijk actief zijn (of meer dan 3 actieve kamers beheren).
+      </p>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button class="btn btn-red" onclick="App.cleanupAllMyRoomsAndContinue()">
+          🗑️ Verwijder mij uit alle eerdere kamers
+        </button>
+        <button class="btn btn-outline" onclick="App.closeLimitModal()">
+          Annuleren
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- POP-UP MODAL VOOR BERICHT VAN DE SPELLEIDER -->
@@ -929,7 +1016,7 @@
     </div>
   </div>
 
-  <!-- PINCODE MODAL VOOR BEHEER (MET NUMERIEK TOETSENBORD) -->
+  <!-- PINCODE MODAL VOOR BEHEER -->
   <div id="admin-pin-modal" class="modal-overlay">
     <div class="modal-box">
       <div style="font-size:36px; margin-bottom:6px;">🔒</div>
@@ -995,6 +1082,10 @@
       normalPingIntervalSec: 180,
       endgamePingIntervalSec: 60,
       endgameThresholdMinutes: 5,
+      defaultProximityMeters: 15,
+      defaultZoneStartMeters: 600,
+      defaultZoneEndMeters: 150,
+      defaultZoneShrinkMinutes: 5,
       fallbackLat: 52.3508, // Almelo
       fallbackLng: 6.6685,  // Almelo
       adminPin: "54321",
@@ -1088,6 +1179,8 @@
       myLastKnownLat: null,
       myLastKnownLng: null,
       myLocationMarker: null,
+      zoneCenter: null,
+      zoneCircle: null,
       geoWatchId: null,
       gameDocUnsubscribe: null,
       escapersUnsubscribe: null,
@@ -1108,6 +1201,8 @@
       lastHandledBroadcastId: null,
       lastHandledProposalId: null,
       lastHandledStopTimestamp: null,
+      nearbyEscaperCandidate: null,
+      pendingActionAfterCleanup: null,
 
       init() {
         document.getElementById('escaper-catch-code').innerText = this.catchCode;
@@ -1137,9 +1232,7 @@
       onNameInputChanged() {
         const val = document.getElementById('player-name-input')?.value.trim() || '';
         this.playerName = val;
-        if (val) {
-          localStorage.setItem('jachtseizoen_player_name', val);
-        }
+        if (val) localStorage.setItem('jachtseizoen_player_name', val);
       },
 
       loadSavedSettings() {
@@ -1158,6 +1251,13 @@
               this.onTargetEscapersModeChanged();
             }
             if (parsed.targetEscapersCount != null) document.getElementById('cfg-target-escapers-count').value = parsed.targetEscapersCount;
+            if (parsed.proximityCatch != null) document.getElementById('cfg-proximity-catch').checked = parsed.proximityCatch;
+            if (parsed.proximityMeters != null) document.getElementById('cfg-proximity-meters').value = parsed.proximityMeters;
+            if (parsed.shrinkingZone != null) document.getElementById('cfg-shrinking-zone').checked = parsed.shrinkingZone;
+            if (parsed.zoneStartMeters != null) document.getElementById('cfg-zone-start-meters').value = parsed.zoneStartMeters;
+            if (parsed.zoneEndMeters != null) document.getElementById('cfg-zone-end-meters').value = parsed.zoneEndMeters;
+            if (parsed.zoneShrinkMins != null) document.getElementById('cfg-zone-shrink-mins').value = parsed.zoneShrinkMins;
+            if (parsed.allowSurrender != null) document.getElementById('cfg-allow-surrender').checked = parsed.allowSurrender;
             if (parsed.soundEnabled != null) {
               document.getElementById('global-sound-enabled').checked = parsed.soundEnabled;
               SoundFx.enabled = parsed.soundEnabled;
@@ -1166,6 +1266,8 @@
             console.warn("Kon instellingen niet laden:", e);
           }
         }
+        this.toggleProximityOptionsUI();
+        this.toggleShrinkingZoneUI();
         this.updateDynamicStartButtonText();
       },
 
@@ -1179,6 +1281,18 @@
         SoundFx.enabled = Boolean(document.getElementById('global-sound-enabled').checked);
       },
 
+      toggleProximityOptionsUI() {
+        const checked = document.getElementById('cfg-proximity-catch')?.checked;
+        const wrap = document.getElementById('proximity-radius-wrap');
+        if (wrap) wrap.style.display = checked ? 'block' : 'none';
+      },
+
+      toggleShrinkingZoneUI() {
+        const checked = document.getElementById('cfg-shrinking-zone')?.checked;
+        const wrap = document.getElementById('shrinking-zone-wrap');
+        if (wrap) wrap.style.display = checked ? 'block' : 'none';
+      },
+
       saveCurrentSettingsToStorage() {
         const headstart = parseInt(document.getElementById('cfg-headstart').value) || DEFAULT_SETTINGS.defaultHeadstartMinutes;
         const duration = Math.min(DEFAULT_SETTINGS.maxGameDurationMinutes, parseInt(document.getElementById('cfg-duration').value) || DEFAULT_SETTINGS.defaultTotalDurationMinutes);
@@ -1188,6 +1302,13 @@
         const maxE = Math.max(1, parseInt(document.getElementById('cfg-max-escapers').value) || DEFAULT_SETTINGS.defaultMaxEscapers);
         const targetMode = document.getElementById('cfg-target-escapers-mode').value;
         const targetCount = parseInt(document.getElementById('cfg-target-escapers-count').value) || 1;
+        const proximityCatch = Boolean(document.getElementById('cfg-proximity-catch')?.checked);
+        const proximityMeters = parseInt(document.getElementById('cfg-proximity-meters')?.value) || DEFAULT_SETTINGS.defaultProximityMeters;
+        const shrinkingZone = Boolean(document.getElementById('cfg-shrinking-zone')?.checked);
+        const zoneStartMeters = parseInt(document.getElementById('cfg-zone-start-meters')?.value) || DEFAULT_SETTINGS.defaultZoneStartMeters;
+        const zoneEndMeters = parseInt(document.getElementById('cfg-zone-end-meters')?.value) || DEFAULT_SETTINGS.defaultZoneEndMeters;
+        const zoneShrinkMins = parseInt(document.getElementById('cfg-zone-shrink-mins')?.value) || DEFAULT_SETTINGS.defaultZoneShrinkMinutes;
+        const allowSurrender = Boolean(document.getElementById('cfg-allow-surrender')?.checked);
         const snd = Boolean(document.getElementById('global-sound-enabled').checked);
 
         const toSave = {
@@ -1199,6 +1320,14 @@
           maxEscapers: maxE,
           targetEscapersMode: targetMode,
           targetEscapersCount: targetCount,
+          proximityCatch: proximityCatch,
+          proximityMeters: proximityMeters,
+          shrinkingZone: shrinkingZone,
+          zoneStartMeters: zoneStartMeters,
+          zoneEndMeters: zoneEndMeters,
+          zoneShrinkMins: zoneShrinkMins,
+          allowSurrender: allowSurrender,
+          zoneCenter: this.zoneCenter || { lat: this.myLastKnownLat || DEFAULT_SETTINGS.fallbackLat, lng: this.myLastKnownLng || DEFAULT_SETTINGS.fallbackLng },
           soundEnabled: snd
         };
 
@@ -1208,6 +1337,18 @@
         return toSave;
       },
 
+      setZoneCenterFromHost() {
+        if (this.myLastKnownLat != null && this.myLastKnownLng != null) {
+          this.zoneCenter = { lat: this.myLastKnownLat, lng: this.myLastKnownLng };
+          document.getElementById('zone-center-status').innerText = `Middelpunt ingesteld op (${this.zoneCenter.lat.toFixed(4)}, ${this.zoneCenter.lng.toFixed(4)})`;
+        } else {
+          navigator.geolocation.getCurrentPosition(pos => {
+            this.zoneCenter = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            document.getElementById('zone-center-status').innerText = `Middelpunt ingesteld op (${this.zoneCenter.lat.toFixed(4)}, ${this.zoneCenter.lng.toFixed(4)})`;
+          }, err => alert("Kon GPS niet ophalen: " + err.message));
+        }
+      },
+
       onHeadstartSettingChanged() {
         this.updateDynamicStartButtonText();
       },
@@ -1215,9 +1356,7 @@
       updateDynamicStartButtonText(headstartMinOverride) {
         const headstart = headstartMinOverride || parseInt(document.getElementById('cfg-headstart')?.value) || DEFAULT_SETTINGS.defaultHeadstartMinutes;
         const btn = document.getElementById('lobby-start-game-btn');
-        if (btn) {
-          btn.innerText = `▶️ Start Spel (Start ${headstart} min Voorsprong)`;
-        }
+        if (btn) btn.innerText = `▶️ Start Spel (Start ${headstart} min Voorsprong)`;
       },
 
       onTargetEscapersModeChanged() {
@@ -1378,12 +1517,121 @@
         if (escaperBox) escaperBox.style.display = this.myRole === 'escaper' ? 'block' : 'none';
       },
 
+      // CONTROLE: MAX 3 KAMERS VOOR GEBRUIKER / MAX 3 VOOR SPELLEIDER
+      async checkRoomLimits(isCreatingLeader) {
+        if (!isFirebaseReady || !db) return { allowed: true };
+        const myId = this.getPlayerDocId();
+
+        const allGamesSnap = await db.collection('games').get();
+        let participatingCount = 0;
+        let leadingCount = 0;
+        const myActiveRoomCodes = [];
+
+        for (const doc of allGamesSnap.docs) {
+          const g = doc.data();
+          if (g.phase === 'finished' || g.phase === 'stopped_by_host') continue;
+
+          let isParticipatingInThis = false;
+          if (g.leaderId === myId) {
+            leadingCount++;
+            isParticipatingInThis = true;
+          }
+
+          const escDoc = await doc.ref.collection('escapers').doc(myId).get();
+          const hntDoc = await doc.ref.collection('hunters').doc(myId).get();
+          if (escDoc.exists || hntDoc.exists) {
+            isParticipatingInThis = true;
+          }
+
+          if (isParticipatingInThis) {
+            participatingCount++;
+            myActiveRoomCodes.push(doc.id);
+          }
+        }
+
+        if (isCreatingLeader && leadingCount >= 3) {
+          return { allowed: false, reason: "Je bent al spelleider in 3 actieve kamers.", rooms: myActiveRoomCodes };
+        }
+        if (participatingCount >= 3) {
+          return { allowed: false, reason: "Je zit al in 3 actieve spelkamers.", rooms: myActiveRoomCodes };
+        }
+
+        return { allowed: true };
+      },
+
+      showLimitModal(reason, nextAction) {
+        this.pendingActionAfterCleanup = nextAction;
+        document.getElementById('limit-modal-text').innerText = `${reason} Je mag in maximaal 3 kamers tegelijk actief zijn. Klik hieronder om jezelf direct uit alle eerdere kamers te verwijderen.`;
+        document.getElementById('limit-modal').classList.add('active');
+      },
+
+      closeLimitModal() {
+        document.getElementById('limit-modal').classList.remove('active');
+        this.pendingActionAfterCleanup = null;
+      },
+
+      async cleanupAllMyRoomsAndContinue() {
+        const myId = this.getPlayerDocId();
+        if (isFirebaseReady && db) {
+          const gamesSnap = await db.collection('games').get();
+          for (const doc of gamesSnap.docs) {
+            await doc.ref.collection('escapers').doc(myId).delete().catch(() => {});
+            await doc.ref.collection('hunters').doc(myId).delete().catch(() => {});
+            const g = doc.data();
+            if (g.leaderId === myId) {
+              await doc.ref.update({
+                phase: 'finished',
+                winner: 'escapers',
+                leaderId: null
+              }).catch(() => {});
+            }
+            await this.checkAndScheduleRoomCleanup(doc.id);
+          }
+        }
+        this.closeLimitModal();
+        if (typeof this.pendingActionAfterCleanup === 'function') {
+          const act = this.pendingActionAfterCleanup;
+          this.pendingActionAfterCleanup = null;
+          await act();
+        }
+      },
+
+      // AUTOMATISCHE VERWIJDERING NA 5 MINUTEN BIJ LEGE KAMER
+      async checkAndScheduleRoomCleanup(roomCode) {
+        if (!isFirebaseReady || !db || !roomCode) return;
+        const roomRef = db.collection('games').doc(roomCode);
+        const escSnap = await roomRef.collection('escapers').get();
+        const hntSnap = await roomRef.collection('hunters').get();
+        const activeCount = escSnap.size + hntSnap.size;
+
+        if (activeCount === 0) {
+          const deleteAfterMs = Date.now() + (5 * 60 * 1000); // 5 minuten
+          await roomRef.update({
+            emptySince: Date.now(),
+            scheduledDeleteAt: deleteAfterMs
+          }).catch(() => {});
+        } else {
+          // Weer iemand binnen: annuleer verwijdering
+          await roomRef.update({
+            emptySince: null,
+            scheduledDeleteAt: null
+          }).catch(() => {});
+        }
+      },
+
+      // 1. NIEUWE KAMER MAKEN (WORD SPELLEIDER EN GA NAAR LOBBY)
       async createGameAsHunterHost() {
         SoundFx.getCtx();
         this.playerName = this.getEnteredPlayerName();
         this.myRole = 'hunter';
         this.isLeader = true;
         this.isMyReady = true;
+
+        const check = await this.checkRoomLimits(true);
+        if (!check.allowed) {
+          this.showLimitModal(check.reason, () => this.createGameAsHunterHost());
+          return;
+        }
 
         const roomCode = Math.floor(1000 + Math.random() * 9000).toString();
         this.currentRoomCode = roomCode;
@@ -1433,6 +1681,7 @@
         this.enterLobbyScreen();
       },
 
+      // 2. AANSLUITEN BIJ BESTAAND SPEL (NAAR LOBBY)
       async joinAsHunterOrEscaper(role) {
         SoundFx.getCtx();
         this.requestWakeLock();
@@ -1446,6 +1695,13 @@
           alert("Voer een geldige 4-cijferige spelcode in.");
           return;
         }
+
+        const check = await this.checkRoomLimits(false);
+        if (!check.allowed) {
+          this.showLimitModal(check.reason, () => this.joinAsHunterOrEscaper(role));
+          return;
+        }
+
         this.currentRoomCode = code;
 
         if (isFirebaseReady && db) {
@@ -1470,11 +1726,7 @@
           }
 
           if (role === 'hunter') {
-            if (gData.leaderId && gData.leaderId !== this.getPlayerDocId()) {
-              this.isLeader = false;
-            } else {
-              this.isLeader = true;
-            }
+            this.isLeader = (!gData.leaderId || gData.leaderId === this.getPlayerDocId());
           } else {
             this.isLeader = false;
           }
@@ -1492,6 +1744,7 @@
           }
 
           await db.collection('games').doc(code).collection(colName).doc(this.getPlayerDocId()).set(memberDoc, { merge: true });
+          await this.checkAndScheduleRoomCleanup(code);
           await this.logEvent(code, `${this.playerName} aangesloten in lobby als ${role === 'hunter' ? (this.isLeader ? 'spelleider' : 'mede-jager') : 'vluchter'}`);
           this.listenToRoomCollections(code);
         } else {
@@ -1549,9 +1802,7 @@
       updateLobbyLeaderAndControls() {
         const leaderName = this.cachedGameData?.leaderName || (this.isLeader ? this.playerName : 'Onbekend');
         const leaderDisplay = document.getElementById('lobby-leader-display');
-        if (leaderDisplay) {
-          leaderDisplay.innerText = `👑 Spelleider: ${leaderName}`;
-        }
+        if (leaderDisplay) leaderDisplay.innerText = `👑 Spelleider: ${leaderName}`;
 
         const editBtn = document.getElementById('lobby-edit-settings-btn');
         const startBox = document.getElementById('lobby-leader-start-box');
@@ -1578,14 +1829,18 @@
         const duration = s.totalDurationMinutes ?? 30;
         const interval = s.normalPingIntervalSec ?? 180;
         const targetMode = s.targetEscapersMode === 'custom' ? `${s.targetEscapersCount} vluchters` : 'Alle vluchters (Iedereen)';
+        const showdownStr = s.shrinkingZone ? `Aan (start: ${s.zoneStartMeters}m, eind: ${s.zoneEndMeters}m)` : 'Uit';
+        const proxStr = s.proximityCatch ? `Aan (${s.proximityMeters}m)` : 'Uit';
 
         this.updateDynamicStartButtonText(headstart);
 
         summaryEl.innerHTML = `
           <div>⏱️ <strong>Voorsprong:</strong> ${headstart} min | <strong>Speelduur:</strong> ${duration} min</div>
           <div>📡 <strong>Ping-interval:</strong> elke ${interval} sec</div>
-          <div>🎯 <strong>Te tikken om te winnen:</strong> ${targetMode}</div>
-          <div>👥 <strong>Max capaciteit:</strong> ${s.maxHunters ?? 2} jagers, ${s.maxEscapers ?? 8} vluchters</div>
+          <div>🎯 <strong>Te tikken:</strong> ${targetMode}</div>
+          <div>⭕ <strong>Showdown-zone:</strong> ${showdownStr}</div>
+          <div>🎯 <strong>Nabijheid tik-knop:</strong> ${proxStr}</div>
+          <div>👥 <strong>Capaciteit:</strong> ${s.maxHunters ?? 2} jagers, ${s.maxEscapers ?? 8} vluchters</div>
         `;
       },
 
@@ -1610,7 +1865,7 @@
             <div class="player-lobby-card">
               <div>
                 <strong>🕵️ ${h.playerName || 'Jager'}</strong>
-                <span class="role-badge-hunter" style="font-size:11px;">(${h.isLeader ? 'Spelleider' : 'Jager'})</span>
+                <span style="font-size:11px; color:var(--primary-blue); font-weight:bold;">(${h.isLeader ? 'Spelleider' : 'Jager'})</span>
               </div>
               <span class="ready-pill ${h.isReady ? 'yes' : 'no'}">${h.isReady ? 'Gereed' : 'Niet klaar'}</span>
             </div>
@@ -1621,7 +1876,7 @@
             <div class="player-lobby-card">
               <div>
                 <strong>🏃 ${e.playerName || 'Vluchter'}</strong>
-                <span class="role-badge-escaper" style="font-size:11px;">(Vluchter)</span>
+                <span style="font-size:11px; color:var(--primary-orange); font-weight:bold;">(Vluchter)</span>
               </div>
               <span class="ready-pill ${e.isReady ? 'yes' : 'no'}">${e.isReady ? 'Gereed' : 'Niet klaar'}</span>
             </div>
@@ -1727,7 +1982,7 @@
               catchTimeline: timeline,
               lastCaughtEvent: { at: Date.now(), playerName: targetEscaper.playerName, caughtByName: this.playerName }
             });
-            App.logEvent(App.currentRoomCode, `Jagers winnen! ${caughtCount} van de ${targetNeeded} vereiste vluchters zijn getikt.`);
+            App.logEvent(App.currentRoomCode, `Jagers winnen! ${caughtCount}/${targetNeeded} vluchters zijn getikt.`);
           } else {
             t.update(roomRef, {
               catchTimeline: timeline,
@@ -1736,6 +1991,11 @@
             App.logEvent(App.currentRoomCode, `${targetEscaper.playerName} getikt om ${catchTimeStr} (${caughtCount}/${targetNeeded} getikt).`);
           }
         });
+      },
+
+      async quickProximityCatch() {
+        if (!this.nearbyEscaperCandidate) return;
+        await this.handleEscaperCaught(this.nearbyEscaperCandidate);
       },
 
       async surrenderAsEscaper() {
@@ -1762,10 +2022,12 @@
 
       async leaveCurrentRoom() {
         if (confirm("Weet je zeker dat je deze spelkamer wilt verlaten?")) {
-          if (isFirebaseReady && db && this.currentRoomCode) {
+          const codeToLeave = this.currentRoomCode;
+          if (isFirebaseReady && db && codeToLeave) {
             const colName = (this.myRole === 'hunter') ? 'hunters' : 'escapers';
-            await db.collection('games').doc(this.currentRoomCode).collection(colName).doc(this.getPlayerDocId()).delete().catch(() => {});
-            await this.logEvent(this.currentRoomCode, `${this.playerName} heeft de spelkamer verlaten.`);
+            await db.collection('games').doc(codeToLeave).collection(colName).doc(this.getPlayerDocId()).delete().catch(() => {});
+            await this.logEvent(codeToLeave, `${this.playerName} heeft de spelkamer verlaten.`);
+            await this.checkAndScheduleRoomCleanup(codeToLeave);
           }
           if (this.gameDocUnsubscribe) this.gameDocUnsubscribe();
           if (this.escapersUnsubscribe) this.escapersUnsubscribe();
@@ -1889,6 +2151,7 @@
             this.updateHunterLeaderUI();
           }
 
+          // Broadcast pop-up
           const bcast = this.cachedGameData.activeBroadcast;
           if (bcast && bcast.id !== this.lastHandledBroadcastId) {
             this.lastHandledBroadcastId = bcast.id;
@@ -1897,6 +2160,7 @@
             document.getElementById('broadcast-modal').classList.add('active');
           }
 
+          // Extension vote pop-up
           const prop = this.cachedGameData.extensionProposal;
           if (prop && prop.status === 'pending' && prop.id !== this.lastHandledProposalId) {
             const myVote = prop.votes?.[this.getPlayerDocId()];
@@ -1909,6 +2173,7 @@
             }
           }
 
+          // Status & Scherm routing
           if (this.cachedGameData.phase === 'lobby') {
             this.enterLobbyScreen();
           } else if (this.cachedGameData.phase === 'headstart' || this.cachedGameData.phase === 'hunting') {
@@ -1942,6 +2207,7 @@
           this.huntersById = nextHunters;
           this.renderLobbyPlayers();
           this.recalculateNearestHunterForEscaper();
+          this.evaluateProximityCatch();
         });
       },
 
@@ -1975,6 +2241,7 @@
       onEscapersUpdated() {
         if (this.myRole === 'hunter') {
           this.renderEscapersMapAndList();
+          this.evaluateProximityCatch();
         }
         this.recalculateNearestHunterForEscaper();
       },
@@ -2009,12 +2276,122 @@
         }
       },
 
+      getCurrentZoneRadiusMeters() {
+        const s = this.cachedGameData?.settings || {};
+        if (!s.shrinkingZone || !this.cachedGameData?.gameEndsAt) return null;
+        const remMs = Math.max(0, this.cachedGameData.gameEndsAt - Date.now());
+        const shrinkWindowMs = (s.zoneShrinkMins || DEFAULT_SETTINGS.defaultZoneShrinkMinutes) * 60 * 1000;
+        const startR = s.zoneStartMeters || DEFAULT_SETTINGS.defaultZoneStartMeters;
+        const endR = s.zoneEndMeters || DEFAULT_SETTINGS.defaultZoneEndMeters;
+
+        if (remMs >= shrinkWindowMs) return startR;
+        const progress = 1 - (remMs / shrinkWindowMs);
+        return Math.max(endR, Math.round(startR - ((startR - endR) * progress)));
+      },
+
+      updateZoneStatusAndVisuals() {
+        const s = this.cachedGameData?.settings || {};
+        const radius = this.getCurrentZoneRadiusMeters();
+        const center = s.zoneCenter || { lat: DEFAULT_SETTINGS.fallbackLat, lng: DEFAULT_SETTINGS.fallbackLng };
+
+        if (this.map && radius != null) {
+          if (!this.zoneCircle) {
+            this.zoneCircle = L.circle([center.lat, center.lng], {
+              radius: radius,
+              color: '#ff7700',
+              weight: 2,
+              fillColor: '#ff7700',
+              fillOpacity: 0.08,
+              dashArray: '6, 6'
+            }).addTo(this.map);
+          } else {
+            this.zoneCircle.setLatLng([center.lat, center.lng]);
+            this.zoneCircle.setRadius(radius);
+          }
+        } else if (this.map && this.zoneCircle) {
+          this.map.removeLayer(this.zoneCircle);
+          this.zoneCircle = null;
+        }
+
+        ['escaper-zone-alert', 'hunter-zone-alert'].forEach(id => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          if (!s.shrinkingZone || radius == null) {
+            el.className = 'zone-alert-card';
+            el.innerText = '';
+            return;
+          }
+
+          let myLat = null, myLng = null;
+          if (this.myRole === 'escaper') {
+            const me = this.escapersById[this.getPlayerDocId()];
+            if (me?.lat != null) { myLat = me.lat; myLng = me.lng; }
+          } else if (this.myRole === 'hunter') {
+            const me = this.huntersById[this.getPlayerDocId()];
+            if (me?.lat != null) { myLat = me.lat; myLng = me.lng; }
+          }
+
+          if (myLat != null && myLng != null) {
+            const distFromCenter = this.calculateHaversine(myLat, myLng, center.lat, center.lng);
+            if (distFromCenter > radius) {
+              el.className = 'zone-alert-card active outside';
+              el.innerText = `⚠️ BUITEN SPEELZONE! Zone is nu ${radius}m (jij zit op ${Math.round(distFromCenter)}m). Keer terug!`;
+              return;
+            }
+          }
+
+          el.className = 'zone-alert-card active';
+          el.innerText = `⭕ Showdown-zone actief: straal nu ${radius} m`;
+        });
+      },
+
+      evaluateProximityCatch() {
+        const s = this.cachedGameData?.settings || {};
+        const quickBtn = document.getElementById('proximity-quick-catch-btn');
+        if (this.myRole !== 'hunter' || !s.proximityCatch) {
+          if (quickBtn) quickBtn.style.display = 'none';
+          return;
+        }
+
+        const me = this.huntersById[this.getPlayerDocId()];
+        if (!me || me.lat == null || me.lng == null) {
+          if (quickBtn) quickBtn.style.display = 'none';
+          return;
+        }
+
+        const threshold = s.proximityMeters || DEFAULT_SETTINGS.defaultProximityMeters;
+        const activeEscapers = Object.values(this.escapersById).filter(
+          e => e.status !== 'caught' && e.lat != null && e.lng != null
+        );
+
+        let closest = null;
+        let closestDist = Infinity;
+        activeEscapers.forEach(esc => {
+          const d = this.calculateHaversine(me.lat, me.lng, esc.lat, esc.lng);
+          if (d <= threshold && d < closestDist) {
+            closest = esc;
+            closestDist = d;
+          }
+        });
+
+        this.nearbyEscaperCandidate = closest;
+        if (quickBtn) {
+          if (closest) {
+            quickBtn.style.display = 'flex';
+            quickBtn.innerText = `🎯 ${closest.playerName || 'Vluchter'} in de buurt (${Math.round(closestDist)}m) — tik nu!`;
+          } else {
+            quickBtn.style.display = 'none';
+          }
+        }
+      },
+
       startLiveHeartbeatClock() {
         if (this.liveClockTimer) clearInterval(this.liveClockTimer);
         this.liveClockTimer = setInterval(() => { this.tickClocks(); }, 1000);
       },
 
       tickClocks() {
+        this.updateZoneStatusAndVisuals();
         const data = this.cachedGameData;
         if (!data || data.phase === 'lobby' || !data.headstartEndsAt) {
           ['escaper-timer', 'hunter-timer'].forEach(id => {
@@ -2285,10 +2662,18 @@
           return;
         }
 
+        const now = Date.now();
         const gamesSnap = await db.collection('games').get();
         let gamesHtml = '';
         for (const doc of gamesSnap.docs) {
           const g = doc.data();
+
+          // Automatische opschoning na 5 minuten bij lege kamer
+          if (g.scheduledDeleteAt && now >= g.scheduledDeleteAt) {
+            await doc.ref.delete().catch(() => {});
+            continue;
+          }
+
           if (g.phase !== 'finished' && g.phase !== 'stopped_by_host') {
             const escapersSnap = await doc.ref.collection('escapers').get();
             const huntersSnap = await doc.ref.collection('hunters').get();
