@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Jachtseizoen Buurt Game v0.1.8</title>
+  <title>Jachtseizoen Buurt Game v0.1.9</title>
   
   <!-- Leaflet CSS voor interactieve open street map -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -592,7 +592,7 @@
         </div>
       </div>
 
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.8</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.9</div>
     </div>
 
     <!-- SCHERM 2: LOBBY (VOOR START & REMATCH) -->
@@ -644,7 +644,7 @@
       <button class="btn btn-outline" onclick="App.leaveCurrentRoom()" style="margin-top: 12px;">
         🚪 Kamer Verlaten
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.8</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.9</div>
     </div>
 
     <!-- SCHERM 3: INSTELLINGEN BEWERKEN (ALLE OUDE & NIEUWE PARAMETERS) -->
@@ -768,7 +768,7 @@
       </div>
 
       <button class="btn btn-outline" onclick="App.showScreen('screen-lobby')" style="margin-top: auto;">⬅️ Terug naar Lobby</button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.8</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.9</div>
     </div>
 
     <!-- SCHERM 4: VLUCHTER TIJDENS HET SPEL -->
@@ -824,7 +824,7 @@
       <button class="btn btn-red" onclick="App.leaveCurrentRoom()" style="margin-top: 8px;">
         🚪 Spel Verlaten
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.8</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.9</div>
     </div>
 
     <!-- SCHERM 5: JAGER TIJDENS HET SPEL -->
@@ -911,7 +911,7 @@
       <button class="btn btn-outline" onclick="App.leaveCurrentRoom()">
         🚪 Spel Verlaten
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.8</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.9</div>
     </div>
 
     <!-- SCHERM 6: RESULTAAT / STATUS SCHERM DETAILS -->
@@ -941,7 +941,7 @@
           🚪 Kamer Helemaal Verlaten
         </button>
       </div>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.8</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.9</div>
     </div>
 
     <!-- SCHERM 7: BEHEERDERS PANEEL -->
@@ -969,7 +969,7 @@
       <button class="btn btn-outline" onclick="App.showScreen('screen-start')" style="margin-top:auto;">
         ⬅️ Sluit Beheer
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.8</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.9</div>
     </div>
 
   </div>
@@ -1489,7 +1489,24 @@
         } catch (err) {}
       },
 
+      canEscaperEnterCountdown() {
+        const gData = this.cachedGameData;
+        if (!this.currentRoomCode || !gData) return false;
+        const isCountdownPhase = gData.phase === 'headstart' && (!gData.headstartEndsAt || Date.now() < gData.headstartEndsAt);
+        if (!isCountdownPhase) return false;
+        const connectedHunters = Object.keys(this.huntersById || {}).length;
+        const hasLeader = Boolean(gData.leaderId);
+        return hasLeader || connectedHunters > 0;
+      },
+
       showScreen(screenId) {
+        if (screenId === 'screen-escaper' && this.myRole === 'escaper') {
+          const isHeadstart = this.cachedGameData?.phase === 'headstart';
+          if (isHeadstart && !this.canEscaperEnterCountdown()) {
+            alert("Je kunt niet naar het aftelscherm zonder verbonden kamer in de aftelfase en verbonden spelleider/jager.");
+            screenId = this.currentRoomCode ? 'screen-lobby' : 'screen-start';
+          }
+        }
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         const target = document.getElementById(screenId);
         if (target) target.classList.add('active');
@@ -1711,6 +1728,11 @@
             return;
           }
           const gData = snap.data();
+          const isPastHeadstart = gData.phase === 'hunting' || (gData.phase === 'headstart' && gData.headstartEndsAt && Date.now() >= gData.headstartEndsAt);
+          if (isPastHeadstart) {
+            alert("Spel is al bezig, wacht tot de volgende ronde.");
+            return;
+          }
           this.cachedGameData = gData;
 
           const colName = (role === 'hunter') ? 'hunters' : 'escapers';
@@ -2202,10 +2224,34 @@
           // Status & Scherm routing
           if (this.cachedGameData.phase === 'lobby') {
             this.enterLobbyScreen();
-          } else if (this.cachedGameData.phase === 'headstart' || this.cachedGameData.phase === 'hunting') {
+          } else if (this.cachedGameData.phase === 'headstart') {
             if (this.myRole === 'escaper') {
-              this.showScreen('screen-escaper');
-              this.startEscaperLoop();
+              if (!this.isMyReady) {
+                this.enterLobbyScreen();
+                const waitEl = document.getElementById('lobby-waiting-notice');
+                if (waitEl) waitEl.innerText = 'Ronde gestart — je stond nog niet op Gereed. Wacht op de volgende ronde.';
+              } else if (this.canEscaperEnterCountdown()) {
+                this.showScreen('screen-escaper');
+                this.startEscaperLoop();
+              } else {
+                this.enterLobbyScreen();
+              }
+            } else {
+              if (!this.isMyReady && !this.isLeader) {
+                this.enterLobbyScreen();
+              } else {
+                this.showScreen('screen-hunter');
+                this.startHunterLoop();
+              }
+            }
+          } else if (this.cachedGameData.phase === 'hunting') {
+            if (this.myRole === 'escaper') {
+              if (!this.isMyReady && !this.escapersById[this.getPlayerDocId()]?.lat) {
+                this.enterLobbyScreen();
+              } else {
+                this.showScreen('screen-escaper');
+                this.startEscaperLoop();
+              }
             } else {
               this.showScreen('screen-hunter');
               this.startHunterLoop();
@@ -2234,6 +2280,9 @@
           this.renderLobbyPlayers();
           this.recalculateNearestHunterForEscaper();
           this.evaluateProximityCatch();
+          if (this.myRole === 'escaper' && this.cachedGameData?.phase === 'headstart' && !this.canEscaperEnterCountdown()) {
+            this.enterLobbyScreen();
+          }
         });
       },
 
