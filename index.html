@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Jachtseizoen Buurt Game v0.1.12</title>
+  <title>Jachtseizoen Buurt Game v0.1.13</title>
   
   <!-- Leaflet CSS voor interactieve open street map -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -604,7 +604,7 @@
         </div>
       </div>
 
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.12</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.13</div>
     </div>
 
     <!-- SCHERM 2: LOBBY (VOOR START & REMATCH) -->
@@ -656,7 +656,7 @@
       <button class="btn btn-outline" onclick="App.leaveCurrentRoom()" style="margin-top: 12px;">
         🚪 Kamer Verlaten
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.12</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.13</div>
     </div>
 
     <!-- SCHERM 3: INSTELLINGEN BEWERKEN (ALLE OUDE & NIEUWE PARAMETERS) -->
@@ -780,7 +780,7 @@
       </div>
 
       <button class="btn btn-outline" onclick="App.showScreen('screen-lobby')" style="margin-top: auto;">⬅️ Terug naar Lobby</button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.12</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.13</div>
     </div>
 
     <!-- SCHERM 4: VLUCHTER TIJDENS HET SPEL -->
@@ -836,7 +836,7 @@
       <button class="btn btn-red" onclick="App.leaveCurrentRoom()" style="margin-top: 8px;">
         🚪 Spel Verlaten
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.12</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.13</div>
     </div>
 
     <!-- SCHERM 5: JAGER TIJDENS HET SPEL -->
@@ -924,7 +924,7 @@
       <button class="btn btn-outline" onclick="App.leaveCurrentRoom()">
         🚪 Spel Verlaten
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.12</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.13</div>
     </div>
 
     <!-- SCHERM 6: RESULTAAT / STATUS SCHERM DETAILS -->
@@ -954,7 +954,7 @@
           🚪 Kamer Helemaal Verlaten
         </button>
       </div>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.12</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.13</div>
     </div>
 
     <!-- SCHERM 7: BEHEERDERS PANEEL -->
@@ -982,7 +982,7 @@
       <button class="btn btn-outline" onclick="App.showScreen('screen-start')" style="margin-top:auto;">
         ⬅️ Sluit Beheer
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.12</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.13</div>
     </div>
 
   </div>
@@ -1218,7 +1218,7 @@
       pendingActionAfterCleanup: null,
 
       init() {
-        const versionLabel = "Jachtseizoen Buurt Game v0.1.12";
+        const versionLabel = "Jachtseizoen Buurt Game v0.1.13";
         document.title = versionLabel;
         document.querySelectorAll('.app-version-footer').forEach(el => {
           el.innerText = versionLabel;
@@ -1612,23 +1612,21 @@
 
       keepFollowedTargetCentered() {
         if (!this.map) return;
-        // Als een specifieke vluchter wordt gevolgd, houd die vluchter in het midden als hij buiten het zichtveld beweegt
         if (this.focusedEscaperId && this.escapersById[this.focusedEscaperId]) {
           const esc = this.escapersById[this.focusedEscaperId];
           if (esc.lat != null && esc.lng != null) {
             const latLng = L.latLng(esc.lat, esc.lng);
-            if (!this.map.getBounds().pad(-0.2).contains(latLng)) {
+            if (!this.map.getBounds().pad(-0.35).contains(latLng)) {
               this.map.panTo(latLng, { animate: true });
             }
             return;
           }
         }
-        // Anders, als er geen vluchter gefocust is en we eigen locatie tonen, beweeg kaart mee als eigen locatie buiten beeld raakt
         if (!this.focusedEscaperId && this.myLastKnownLat != null && this.myLastKnownLng != null) {
           const activeEscapers = Object.values(this.escapersById).filter(e => e.lat != null && e.status !== 'caught');
           if (activeEscapers.length === 0) {
             const myLatLng = L.latLng(this.myLastKnownLat, this.myLastKnownLng);
-            if (!this.map.getBounds().pad(-0.2).contains(myLatLng)) {
+            if (!this.map.getBounds().pad(-0.35).contains(myLatLng)) {
               this.map.panTo(myLatLng, { animate: true });
             }
           }
@@ -1814,6 +1812,45 @@
         this.pendingActionAfterCleanup = null;
       },
 
+      async unlinkUserFromRoomInFirestore(roomCode, myId) {
+        if (!isFirebaseReady || !db || !roomCode || !myId) return;
+        const roomRef = db.collection('games').doc(roomCode);
+        const roomSnap = await roomRef.get().catch(() => null);
+        if (!roomSnap || !roomSnap.exists) return;
+
+        await roomRef.collection('escapers').doc(myId).delete().catch(() => {});
+        await roomRef.collection('hunters').doc(myId).delete().catch(() => {});
+
+        const gData = roomSnap.data() || {};
+        const updates = {};
+
+        if (gData.extensionProposal && gData.extensionProposal.votes && gData.extensionProposal.votes[myId] !== undefined) {
+          const nextVotes = { ...gData.extensionProposal.votes };
+          delete nextVotes[myId];
+          updates['extensionProposal.votes'] = nextVotes;
+        }
+
+        if (gData.leaderId === myId) {
+          const remainingHuntersSnap = await roomRef.collection('hunters').get().catch(() => null);
+          const otherHunter = remainingHuntersSnap?.docs.find(d => d.id !== myId);
+          if (otherHunter) {
+            const ohData = otherHunter.data() || {};
+            updates.leaderId = otherHunter.id;
+            updates.leaderName = ohData.playerName || 'Jager';
+            await otherHunter.ref.set({ isLeader: true }, { merge: true }).catch(() => {});
+          } else {
+            updates.leaderId = null;
+            updates.leaderName = null;
+          }
+        }
+
+        if (Object.keys(updates).length > 0) {
+          await roomRef.update(updates).catch(() => {});
+        }
+
+        await this.checkAndScheduleRoomCleanup(roomCode);
+      },
+
       async leaveSpecificRoomByCode(roomCode, askConfirm = true) {
         if (!roomCode) return;
         if (askConfirm && !confirm(`Wil je jezelf verwijderen uit kamer ${roomCode}?`)) return;
@@ -1821,23 +1858,15 @@
         const myId = this.getPlayerDocId();
         if (isFirebaseReady && db) {
           try {
-            const roomRef = db.collection('games').doc(roomCode);
-            const roomSnap = await roomRef.get();
-            await roomRef.collection('escapers').doc(myId).delete().catch(() => {});
-            await roomRef.collection('hunters').doc(myId).delete().catch(() => {});
-            if (roomSnap.exists && roomSnap.data()?.leaderId === myId) {
-              await roomRef.update({
-                leaderId: null,
-                leaderName: null
-              }).catch(() => {});
-            }
-            await this.checkAndScheduleRoomCleanup(roomCode);
+            await this.unlinkUserFromRoomInFirestore(roomCode, myId);
+            await this.logEvent(roomCode, `${this.playerName || 'Speler'} heeft kamer ${roomCode} verlaten.`);
           } catch (e) {
             console.warn("Fout bij verlaten van kamer:", roomCode, e);
           }
         }
 
         if (this.currentRoomCode === roomCode) {
+          if (this.hunterLoopTimer) { clearInterval(this.hunterLoopTimer); this.hunterLoopTimer = null; }
           if (this.gameDocUnsubscribe) this.gameDocUnsubscribe();
           if (this.escapersUnsubscribe) this.escapersUnsubscribe();
           if (this.huntersUnsubscribe) this.huntersUnsubscribe();
@@ -1857,162 +1886,85 @@
         await this.refreshMyActiveRoomsOnStart();
       },
 
-      async cleanupAllMyRoomsAndContinue() {
-        const myId = this.getPlayerDocId();
-        const savedAction = this.pendingActionAfterCleanup;
-        this.pendingActionAfterCleanup = null;
-        document.getElementById('limit-modal').classList.remove('active');
-
-        if (isFirebaseReady && db) {
-          try {
-            const gamesSnap = await db.collection('games').get();
-            for (const doc of gamesSnap.docs) {
-              const g = doc.data();
-              const escDoc = await doc.ref.collection('escapers').doc(myId).get().catch(() => null);
-              const hntDoc = await doc.ref.collection('hunters').doc(myId).get().catch(() => null);
-              const isLeaderHere = (g && g.leaderId === myId);
-
-              if (escDoc?.exists || hntDoc?.exists || isLeaderHere) {
-                await doc.ref.collection('escapers').doc(myId).delete().catch(() => {});
-                await doc.ref.collection('hunters').doc(myId).delete().catch(() => {});
-                if (isLeaderHere) {
-                  await doc.ref.update({
-                    leaderId: null,
-                    leaderName: null,
-                    phase: (g.phase === 'headstart' || g.phase === 'hunting') ? 'finished' : g.phase,
-                    winner: (g.phase === 'headstart' || g.phase === 'hunting') ? 'escapers' : (g.winner || null)
-                  }).catch(() => {});
-                }
-                await this.checkAndScheduleRoomCleanup(doc.id);
-              }
-            }
-          } catch (e) {
-            console.warn("Fout bij opschonen van kamers:", e);
+      async leaveCurrentRoom() {
+        if (confirm("Weet je zeker dat je deze spelkamer wilt verlaten?")) {
+          const codeToLeave = this.currentRoomCode;
+          const myId = this.getPlayerDocId();
+          if (isFirebaseReady && db && codeToLeave) {
+            await this.unlinkUserFromRoomInFirestore(codeToLeave, myId);
+            await this.logEvent(codeToLeave, `${this.playerName || 'Speler'} heeft de spelkamer verlaten.`);
           }
+          if (this.hunterLoopTimer) { clearInterval(this.hunterLoopTimer); this.hunterLoopTimer = null; }
+          if (this.gameDocUnsubscribe) this.gameDocUnsubscribe();
+          if (this.escapersUnsubscribe) this.escapersUnsubscribe();
+          if (this.huntersUnsubscribe) this.huntersUnsubscribe();
+
+          this.clearActiveSessionState();
+          this.currentRoomCode = null;
+          this.cachedGameData = null;
+          this.escapersById = {};
+          this.huntersById = {};
+          this.isLeader = false;
+          this.isMyReady = false;
+          this.showScreen('screen-start');
+          await this.refreshMyActiveRoomsOnStart();
         }
-
-        if (this.gameDocUnsubscribe) this.gameDocUnsubscribe();
-        if (this.escapersUnsubscribe) this.escapersUnsubscribe();
-        if (this.huntersUnsubscribe) this.huntersUnsubscribe();
-        this.currentRoomCode = null;
-        this.cachedGameData = null;
-        this.escapersById = {};
-        this.huntersById = {};
-        this.isLeader = false;
-        this.isMyReady = false;
-        this.clearActiveSessionState();
-        await this.refreshMyActiveRoomsOnStart();
-
-        if (typeof savedAction === 'function') {
-          await savedAction();
-        }
-      },
-
-      async refreshMyActiveRoomsOnStart() {
-        const banner = document.getElementById('active-session-banner');
-        const listEl = document.getElementById('active-rooms-list');
-        const countEl = document.getElementById('active-rooms-count');
-        if (!banner || !listEl) return;
-
-        const myId = this.getPlayerDocId();
-        const foundRooms = [];
-
-        if (isFirebaseReady && db) {
-          try {
-            const gamesSnap = await db.collection('games').get();
-            for (const doc of gamesSnap.docs) {
-              const g = doc.data();
-              if (g.phase === 'finished' || g.phase === 'stopped_by_host') continue;
-
-              const escDoc = await doc.ref.collection('escapers').doc(myId).get().catch(() => null);
-              const hntDoc = await doc.ref.collection('hunters').doc(myId).get().catch(() => null);
-              const isLeaderHere = (g.leaderId === myId);
-
-              if (escDoc?.exists || hntDoc?.exists || isLeaderHere) {
-                let role = 'escaper';
-                if (hntDoc?.exists || isLeaderHere) role = 'hunter';
-                foundRooms.push({
-                  roomCode: doc.id,
-                  role: role,
-                  isLeader: isLeaderHere || Boolean(hntDoc?.data()?.isLeader),
-                  phase: g.phase || 'lobby'
-                });
-              }
-            }
-          } catch (e) {
-            console.warn("Kon actieve kamers niet ophalen:", e);
-          }
-        }
-
-        if (foundRooms.length === 0) {
-          const saved = this.getSavedActiveSession();
-          if (saved && saved.roomCode) {
-            foundRooms.push({
-              roomCode: saved.roomCode,
-              role: saved.myRole || 'escaper',
-              isLeader: Boolean(saved.isLeader),
-              phase: 'actief'
-            });
-          }
-        }
-
-        if (foundRooms.length === 0) {
-          banner.style.display = 'none';
-          listEl.innerHTML = '';
-          return;
-        }
-
-        if (countEl) countEl.innerText = foundRooms.length;
-        banner.style.display = 'block';
-        listEl.innerHTML = foundRooms.map(r => {
-          const roleText = r.role === 'hunter' ? (r.isLeader ? 'Jager (Spelleider)' : 'Jager') : 'Vluchter';
-          return `
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:#121620; border:1px solid var(--card-border); border-radius:12px; padding:10px;">
-              <div>
-                <div style="font-size:13px; font-weight:800; color:#fff;">Kamer ${r.roomCode}</div>
-                <div style="font-size:11px; color:var(--text-gray);">Rol: ${roleText} · ${r.phase}</div>
-              </div>
-              <div style="display:flex; gap:6px;">
-                <button class="btn btn-green btn-small" style="padding:7px 10px;" onclick="App.openSpecificRoom('${r.roomCode}', '${r.role}', ${r.isLeader})">
-                  Ga naar kamer
-                </button>
-                <button class="btn btn-red btn-small" style="padding:7px 10px;" onclick="App.leaveSpecificRoomByCode('${r.roomCode}', true)">
-                  Verwijder
-                </button>
-              </div>
-            </div>
-          `;
-        }).join('');
-      },
-
-      async openSpecificRoom(roomCode, role, isLeader) {
-        if (!roomCode) return;
-        this.currentRoomCode = roomCode;
-        this.myRole = role || 'escaper';
-        this.isLeader = Boolean(isLeader);
-        if (!this.playerName) {
-          this.playerName = this.getEnteredPlayerName();
-        }
-        this.saveActiveSessionState(roomCode);
-        await this.resumeSavedSessionNow();
       },
 
       // AUTOMATISCHE VERWIJDERING NA 5 MINUTEN BIJ LEGE KAMER
+      async deleteEmptyRoomCompletely(roomCode) {
+        if (!isFirebaseReady || !db || !roomCode) return;
+        try {
+          const roomRef = db.collection('games').doc(roomCode);
+          const roomSnap = await roomRef.get().catch(() => null);
+          if (!roomSnap || !roomSnap.exists) return;
+          const gData = roomSnap.data() || {};
+          if (!gData.scheduledDeleteAt || Date.now() < gData.scheduledDeleteAt) return;
+
+          const escSnap = await roomRef.collection('escapers').get().catch(() => null);
+          const hntSnap = await roomRef.collection('hunters').get().catch(() => null);
+          const currentMembers = (escSnap?.size || 0) + (hntSnap?.size || 0);
+          if (currentMembers > 0) {
+            await roomRef.update({ emptySince: null, scheduledDeleteAt: null }).catch(() => {});
+            return;
+          }
+
+          if (escSnap) {
+            for (const d of escSnap.docs) await d.ref.delete().catch(() => {});
+          }
+          if (hntSnap) {
+            for (const d of hntSnap.docs) await d.ref.delete().catch(() => {});
+          }
+          await roomRef.delete().catch(() => {});
+        } catch (e) {
+          console.warn("Fout bij automatisch verwijderen lege kamer:", roomCode, e);
+        }
+      },
+
       async checkAndScheduleRoomCleanup(roomCode) {
         if (!isFirebaseReady || !db || !roomCode) return;
         const roomRef = db.collection('games').doc(roomCode);
+        const roomSnap = await roomRef.get().catch(() => null);
+        if (!roomSnap || !roomSnap.exists) return;
+
         const escSnap = await roomRef.collection('escapers').get();
         const hntSnap = await roomRef.collection('hunters').get();
         const activeCount = escSnap.size + hntSnap.size;
 
         if (activeCount === 0) {
-          const deleteAfterMs = Date.now() + (5 * 60 * 1000); // 5 minuten
-          await roomRef.update({
-            emptySince: Date.now(),
-            scheduledDeleteAt: deleteAfterMs
-          }).catch(() => {});
+          const existingDeleteAt = roomSnap.data()?.scheduledDeleteAt;
+          const deleteAfterMs = existingDeleteAt || (Date.now() + (5 * 60 * 1000));
+          if (!existingDeleteAt) {
+            await roomRef.update({
+              emptySince: Date.now(),
+              scheduledDeleteAt: deleteAfterMs
+            }).catch(() => {});
+          }
+          const delayMs = Math.max(0, deleteAfterMs - Date.now());
+          setTimeout(() => {
+            this.deleteEmptyRoomCompletely(roomCode);
+          }, delayMs);
         } else {
-          // Weer iemand binnen: annuleer verwijdering
           await roomRef.update({
             emptySince: null,
             scheduledDeleteAt: null
@@ -2995,6 +2947,7 @@
       },
 
       startHunterLoop() {
+        if (this.hunterLoopTimer) clearInterval(this.hunterLoopTimer);
         const sendPos = () => {
           if (this.myLastKnownLat == null || this.myLastKnownLng == null) return;
           const docId = this.getPlayerDocId();
@@ -3011,7 +2964,7 @@
           if (this.map) this.updateSelfMarkerOnMap();
         };
         sendPos();
-        setInterval(sendPos, 30000);
+        this.hunterLoopTimer = setInterval(sendPos, 30000);
       },
 
       initHunterMap() {
