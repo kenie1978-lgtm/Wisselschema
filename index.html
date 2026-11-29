@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Jachtseizoen Buurt Game</title>
   
-  <!-- Leaflet CSS voor interactieve kaart -->
+  <!-- Leaflet CSS voor interactieve open street map -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
@@ -155,6 +155,7 @@
     .badge-blue { background: rgba(0, 153, 255, 0.2); color: var(--primary-blue); border: 1px solid var(--primary-blue); }
     .badge-green { background: rgba(0, 210, 106, 0.2); color: var(--primary-green); border: 1px solid var(--primary-green); }
     .badge-red { background: rgba(255, 51, 75, 0.2); color: var(--primary-red); border: 1px solid var(--primary-red); }
+    .badge-purple { background: rgba(168, 85, 247, 0.2); color: var(--primary-purple); border: 1px solid var(--primary-purple); }
 
     .card {
       background: var(--card-bg);
@@ -405,8 +406,36 @@
       padding-top: 14px;
     }
 
-    .role-badge-hunter { color: var(--primary-blue); font-weight: bold; }
-    .role-badge-escaper { color: var(--primary-orange); font-weight: bold; }
+    /* Telefoon numeriek keypad */
+    .numeric-keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+      margin-bottom: 12px;
+    }
+    .keypad-btn {
+      background: #161b24;
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      color: #fff;
+      font-size: 24px;
+      font-weight: 800;
+      padding: 16px 0;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+    .keypad-btn:active {
+      background: rgba(168, 85, 247, 0.25);
+      border-color: var(--primary-purple);
+      transform: scale(0.96);
+    }
+    .keypad-btn.action-btn {
+      font-size: 16px;
+      font-weight: 700;
+      background: #232936;
+    }
   </style>
 </head>
 <body>
@@ -420,8 +449,8 @@
       </div>
 
       <div class="card" style="margin-bottom:0;">
-        <label style="font-size: 12px; color: var(--text-gray); display:block; margin-bottom:4px;">Max aantal jagers per spel:</label>
-        <input type="number" id="global-max-hunters" class="input-field compact-input" value="4" min="1" max="20" />
+        <label style="font-size: 12px; color: var(--text-gray); display:block; margin-bottom:4px;">Max aantal jagers per spel (standaard 2):</label>
+        <input type="number" id="global-max-hunters" class="input-field compact-input" value="2" min="1" max="20" />
 
         <label style="font-size: 12px; color: var(--text-gray); display:block; margin-bottom:4px;">Max aantal vluchters per spel:</label>
         <input type="number" id="global-max-escapers" class="input-field compact-input" value="8" min="1" max="30" />
@@ -435,17 +464,17 @@
         </div>
 
         <button class="btn btn-green" style="margin-top:10px; padding:12px; font-size:14px;" onclick="App.saveGlobalSettings()">
-          💾 Opslaan
+          💾 Opslaan in Browser
         </button>
       </div>
 
       <div class="card" style="border-color: var(--primary-purple); background: rgba(168, 85, 247, 0.08);">
         <h4 style="color:var(--primary-purple); margin-bottom:6px;">🔒 Beheerderspaneel</h4>
         <p style="font-size:11px; color:var(--text-gray); margin-bottom:12px;">
-          Toegang tot statistieken, logs, actieve spellen en noodbeheer. Afgeschermd met pincode.
+          Toegang tot statistieken, logs, actieve spellen en noodbeheer. Afgeschermd met 5-cijferige pincode.
         </p>
         <button class="btn btn-purple" style="padding:12px; font-size:14px;" onclick="App.openAdminPinModal()">
-          🔑 Open Beheer
+          🔑 Open Beheer (54321)
         </button>
       </div>
     </div>
@@ -465,6 +494,11 @@
       <div class="safety-banner">
         <span>⚠️</span>
         <span>Let op het verkeer! Niet rennen met je ogen vast op het scherm.</span>
+      </div>
+
+      <div id="gps-permission-banner" class="safety-banner" style="display:none; background:rgba(0,153,255,0.15); border-color:var(--primary-blue); color:#99d6ff;">
+        <span>📍</span>
+        <span id="gps-permission-text">Locatie ophalen... Zorg dat GPS en HTTPS aanstaan.</span>
       </div>
 
       <div id="start-status-message" class="caught-alert-banner"></div>
@@ -500,7 +534,7 @@
               ✨ Nieuwe Spelkamer Maken (Word Spelleider)
             </button>
             <div style="text-align:center; font-size:12px; color:var(--text-gray); margin:4px 0;">- OF SLUIT AAN BIJ BESTAAND SPEL -</div>
-            <input type="text" id="hunter-join-code" class="input-field" placeholder="1234" maxlength="4" />
+            <input type="text" id="hunter-join-code" class="input-field" inputmode="numeric" pattern="[0-9]*" placeholder="1234" maxlength="4" />
             <button class="btn btn-blue" onclick="App.joinAsCoHunter()">
               🕵️ Meedoen als Mede-Jager
             </button>
@@ -511,12 +545,12 @@
           <label style="font-size: 12px; color: var(--text-gray); display:block; margin-bottom:6px; text-align:center;">
             3. Vul de 4-cijferige spelcode in:
           </label>
-          <input type="text" id="join-room-code" class="input-field" placeholder="1234" maxlength="4" />
+          <input type="text" id="join-room-code" class="input-field" inputmode="numeric" pattern="[0-9]*" placeholder="1234" maxlength="4" />
           <button class="btn btn-green" onclick="App.joinGameRoom()">🚀 Doe Mee als Vluchter</button>
         </div>
       </div>
 
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.1</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.2</div>
     </div>
 
     <!-- SCHERM 2: JAGER / SPELLEIDER INSTELLINGEN -->
@@ -529,7 +563,7 @@
         <div style="font-size: 13px; color: var(--text-gray);">Spelcode (geef deze aan iedereen door):</div>
         <div id="host-room-code-display" style="font-size: 42px; font-weight: 900; letter-spacing: 6px; color: var(--primary-orange);">----</div>
         <p id="host-capacity-summary" style="font-size: 12px; color: var(--text-gray); margin-top: 6px;">
-          Max jagers: 4 · Max vluchters: 8
+          Max jagers: 2 · Max vluchters: 8
         </p>
       </div>
 
@@ -548,13 +582,19 @@
         <label style="font-size: 12px; color: var(--text-gray); display:block; margin-bottom:4px;">Finale Interval in laatste 5 min (seconden):</label>
         <input type="number" id="cfg-endgame-interval" class="input-field compact-input" value="60" min="15" max="300" />
 
+        <label style="font-size: 12px; color: var(--text-gray); display:block; margin-bottom:4px;">Max jagers voor dit spel:</label>
+        <input type="number" id="cfg-max-hunters" class="input-field compact-input" value="2" min="1" max="10" />
+
+        <label style="font-size: 12px; color: var(--text-gray); display:block; margin-bottom:4px;">Max vluchters voor dit spel:</label>
+        <input type="number" id="cfg-max-escapers" class="input-field compact-input" value="8" min="1" max="30" />
+
         <button class="btn btn-green" onclick="App.startGameFromHost()" style="margin-top: 14px;">
           ▶️ Start Spel (Start 5 min Voorsprong)
         </button>
       </div>
 
       <button class="btn btn-outline" onclick="App.showScreen('screen-start')" style="margin-top: auto;">⬅️ Terug naar start</button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.1</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.2</div>
     </div>
 
     <!-- SCHERM 3: VLUCHTER INTERFACE -->
@@ -603,7 +643,22 @@
         </div>
       </div>
 
-      <button id="surrender-btn" class="btn btn-outline" onclick="App.surrenderAsEscaper()" style="margin-top: 14px; border-color: var(--primary-orange); color: #ffb366;">
+      <div class="card" style="margin-top:14px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+          <span style="font-size: 13px; font-weight: 700;">GPS Status</span>
+          <span id="escaper-gps-status-pill" style="font-size: 12px; color: var(--primary-green);">
+            <span class="pulse"></span> Actief
+          </span>
+        </div>
+        <p id="escaper-gps-detail-text" style="font-size: 12px; color: var(--text-gray);">
+          Locatie wordt automatisch gepeild en doorgestuurd op het interval.
+        </p>
+        <button class="btn btn-outline btn-small" onclick="App.forceEscaperPingNow()" style="width:100%; margin-top:10px;">
+          📍 Verzend Nu Handmatig Locatie
+        </button>
+      </div>
+
+      <button id="surrender-btn" class="btn btn-outline" onclick="App.surrenderAsEscaper()" style="margin-top: 8px; border-color: var(--primary-orange); color: #ffb366;">
         🏳️ Ik geef me over
       </button>
 
@@ -611,10 +666,10 @@
         🛑 Noodstop / Spel Verlaten
       </button>
 
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.1</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.2</div>
     </div>
 
-    <!-- SCHERM 4: JAGER INTERFACE (MET LEIDER-FUNCTIES) -->
+    <!-- SCHERM 4: JAGER INTERFACE (INCLUSIEF VOLGENDE PING TIMER VOOR JAGERS) -->
     <div id="screen-hunter" class="screen">
       <div id="hunter-status-badge" class="badge badge-blue">Wachten op start spelleider</div>
 
@@ -624,6 +679,19 @@
       <div class="timer-container" style="margin-bottom: 10px;">
         <div id="hunter-timer" class="timer-val">--:--</div>
         <div id="hunter-timer-sub" class="timer-lbl">Wacht tot de spelleider het spel start</div>
+      </div>
+
+      <!-- TIMER VOOR JAGERS: WANNEER ONTVANGEN ZE DE VOLGENDE PING -->
+      <div class="ping-countdown-card" style="border-color:rgba(255,119,0,0.4); background:rgba(255,119,0,0.12);">
+        <div>
+          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--primary-orange);">
+            Volgende Vluchter-Ping Verwacht
+          </div>
+          <div id="hunter-next-ping-status" style="font-size: 12px; color: #fff;">
+            Begint zodra de jacht start
+          </div>
+        </div>
+        <div id="hunter-ping-timer" class="ping-countdown-val" style="color:var(--primary-orange);">--:--</div>
       </div>
 
       <!-- SPELLLEIDER BEDIENING IN LOPEND SPEL -->
@@ -645,7 +713,10 @@
         <span style="font-size: 12px; font-weight: 700; color: var(--text-gray);">
           Vluchters op kaart: <strong id="escaper-count-badge" style="color: #fff;">0</strong>
         </span>
-        <button class="btn btn-outline btn-small" onclick="App.fitAllEscapersOnMap()">🗺️ Toon allemaal</button>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-outline btn-small" onclick="App.centerMapOnMyPosition()">📍 Mijn Locatie</button>
+          <button class="btn btn-outline btn-small" onclick="App.fitAllEscapersOnMap()">🗺️ Toon Alles</button>
+        </div>
       </div>
 
       <div id="escapers-scroll-list" class="escapers-scroll-bar"></div>
@@ -655,6 +726,9 @@
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <span style="font-size: 13px; color: var(--text-gray);">Laatste Vluchter Ping:</span>
           <span id="hunter-last-ping-time" style="font-size: 13px; font-weight: 700; color: #fff;">Nog geen</span>
+        </div>
+        <div id="hunter-self-gps-status" style="font-size: 11px; color: var(--text-gray); margin-top:4px;">
+          Jouw eigen locatie: wordt gezocht...
         </div>
       </div>
 
@@ -670,7 +744,7 @@
         ⬅️ Spel Verlaten
       </button>
 
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.1</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.2</div>
     </div>
 
     <!-- SCHERM 5: RESULTAAT / EINDE -->
@@ -684,12 +758,12 @@
         <div id="gameover-scoreboard" class="scoreboard-box"></div>
         <button class="btn btn-orange" onclick="App.returnToStartScreen()">🔄 Terug naar Startscherm</button>
       </div>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.1</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.2</div>
     </div>
 
     <!-- SCHERM 6: BEHEERDERS PANEEL -->
     <div id="screen-admin" class="screen">
-      <div class="badge badge-purple">🔒 Beheerderspaneel</div>
+      <div class="badge badge-purple">🔒 Beheerderspaneel (54321)</div>
       
       <div class="card" style="padding:14px; margin-bottom:12px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
@@ -712,7 +786,7 @@
       <button class="btn btn-outline" onclick="App.showScreen('screen-start')" style="margin-top:auto;">
         ⬅️ Sluit Beheer
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.1</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.2</div>
     </div>
 
   </div>
@@ -740,15 +814,32 @@
     </div>
   </div>
 
-  <!-- PINCODE MODAL VOOR BEHEER -->
+  <!-- PINCODE MODAL VOOR BEHEER (MET TELEFOON NUMERIEK KEYPAD) -->
   <div id="admin-pin-modal" class="modal-overlay">
     <div class="modal-box">
       <div style="font-size:36px; margin-bottom:6px;">🔒</div>
-      <h3 style="margin-bottom:8px;">Beheerder Pincode</h3>
-      <p style="font-size:12px; color:var(--text-gray); margin-bottom:14px;">
-        Voer de 4-cijferige pincode in (standaard: <strong>1234</strong>):
+      <h3 style="margin-bottom:6px;">Beheerder Pincode</h3>
+      <p style="font-size:12px; color:var(--text-gray); margin-bottom:10px;">
+        Voer de 5-cijferige pincode in:
       </p>
-      <input type="password" id="admin-pin-input" class="input-field" placeholder="••••" maxlength="4" />
+      <input type="password" id="admin-pin-input" class="input-field" readonly style="letter-spacing:10px; font-size:26px;" placeholder="•••••" maxlength="5" />
+      
+      <!-- NUMERIEK KEYPAD -->
+      <div class="numeric-keypad">
+        <button type="button" class="keypad-btn" onclick="App.pressPinKey('1')">1</button>
+        <button type="button" class="keypad-btn" onclick="App.pressPinKey('2')">2</button>
+        <button type="button" class="keypad-btn" onclick="App.pressPinKey('3')">3</button>
+        <button type="button" class="keypad-btn" onclick="App.pressPinKey('4')">4</button>
+        <button type="button" class="keypad-btn" onclick="App.pressPinKey('5')">5</button>
+        <button type="button" class="keypad-btn" onclick="App.pressPinKey('6')">6</button>
+        <button type="button" class="keypad-btn" onclick="App.pressPinKey('7')">7</button>
+        <button type="button" class="keypad-btn" onclick="App.pressPinKey('8')">8</button>
+        <button type="button" class="keypad-btn" onclick="App.pressPinKey('9')">9</button>
+        <button type="button" class="keypad-btn action-btn" onclick="App.clearPinKey()">Wis</button>
+        <button type="button" class="keypad-btn" onclick="App.pressPinKey('0')">0</button>
+        <button type="button" class="keypad-btn action-btn" onclick="App.backspacePinKey()">⌫</button>
+      </div>
+
       <button class="btn btn-purple" onclick="App.verifyAdminPin()">Ontgrendel Beheer</button>
       <button class="btn btn-outline" onclick="App.closeAdminPinModal()" style="margin-top:8px;">Annuleren</button>
     </div>
@@ -761,13 +852,18 @@
       <p style="font-size: 13px; color: var(--text-gray); margin: 10px 0 16px;">
         Vraag de 4-cijferige tik-code op het scherm van de gevangen vluchter en voer deze in:
       </p>
-      <input type="text" id="verify-catch-code" class="input-field" placeholder="7392" maxlength="4" />
+      <input type="text" id="verify-catch-code" class="input-field" inputmode="numeric" pattern="[0-9]*" placeholder="7392" maxlength="4" />
       <button class="btn btn-green" onclick="App.verifyCatchCode()">Bevestig Vangst</button>
       <button class="btn btn-outline" onclick="App.closeCatchModal()" style="margin-top: 8px;">Annuleren</button>
     </div>
   </div>
 
   <script>
+    /*
+     * ===========================================================================
+     * 🔴 STAP 1: JOUW FIREBASE CONFIGURATIE (Vervang met jouw eigen sleutels)
+     * ===========================================================================
+     */
     const firebaseConfig = {
   apiKey: "AIzaSyAJfQVut1ps1YVZ-Qi3gnwWAMGZNHrOlBY",
   authDomain: "jachtseizoen-de03d.firebaseapp.com",
@@ -785,7 +881,9 @@
       endgameThresholdMinutes: 5,
       defaultStartLat: 52.3676,
       defaultStartLng: 4.9041,
-      adminPin: "54321"
+      adminPin: "54321", // 5-cijferige pincode
+      defaultMaxHunters: 2,
+      defaultMaxEscapers: 8
     };
 
     const SoundFx = {
@@ -870,6 +968,10 @@
       myRole: 'escaper',
       isLeader: false,
       catchCode: Math.floor(1000 + Math.random() * 9000).toString(),
+      myLastKnownLat: null,
+      myLastKnownLng: null,
+      myLocationMarker: null,
+      geoWatchId: null,
       gameDocUnsubscribe: null,
       escapersUnsubscribe: null,
       huntersUnsubscribe: null,
@@ -892,7 +994,9 @@
 
       init() {
         document.getElementById('escaper-catch-code').innerText = this.catchCode;
+        this.loadSavedSettings();
         this.updateRoleFlowUI();
+        this.startContinuousLocationWatch();
         this.startLiveHeartbeatClock();
 
         document.addEventListener('visibilitychange', () => {
@@ -901,6 +1005,180 @@
             this.tickClocks();
           }
         });
+      },
+
+      // PERSISTENTE INSTELLINGEN IN LOCALSTORAGE
+      loadSavedSettings() {
+        const saved = localStorage.getItem('jachtseizoen_settings');
+        if (saved) {
+          try {
+            const parsed = JSON.parse(saved);
+            if (parsed.headstartMinutes != null) document.getElementById('cfg-headstart').value = parsed.headstartMinutes;
+            if (parsed.totalDurationMinutes != null) document.getElementById('cfg-duration').value = parsed.totalDurationMinutes;
+            if (parsed.normalPingIntervalSec != null) document.getElementById('cfg-interval').value = parsed.normalPingIntervalSec;
+            if (parsed.endgamePingIntervalSec != null) document.getElementById('cfg-endgame-interval').value = parsed.endgamePingIntervalSec;
+            if (parsed.maxHunters != null) {
+              document.getElementById('global-max-hunters').value = parsed.maxHunters;
+              document.getElementById('cfg-max-hunters').value = parsed.maxHunters;
+            }
+            if (parsed.maxEscapers != null) {
+              document.getElementById('global-max-escapers').value = parsed.maxEscapers;
+              document.getElementById('cfg-max-escapers').value = parsed.maxEscapers;
+            }
+            if (parsed.soundEnabled != null) {
+              document.getElementById('global-sound-enabled').checked = parsed.soundEnabled;
+              SoundFx.enabled = parsed.soundEnabled;
+            }
+          } catch (e) {
+            console.warn("Kon instellingen niet laden:", e);
+          }
+        }
+        this.syncCapacityLabel();
+      },
+
+      saveGlobalSettings() {
+        const headstart = parseInt(document.getElementById('cfg-headstart').value) || DEFAULT_SETTINGS.defaultHeadstartMinutes;
+        const duration = parseInt(document.getElementById('cfg-duration').value) || DEFAULT_SETTINGS.defaultTotalDurationMinutes;
+        const interval = parseInt(document.getElementById('cfg-interval').value) || DEFAULT_SETTINGS.normalPingIntervalSec;
+        const endgameInterval = parseInt(document.getElementById('cfg-endgame-interval').value) || DEFAULT_SETTINGS.endgamePingIntervalSec;
+        const maxH = Math.max(1, parseInt(document.getElementById('global-max-hunters').value) || DEFAULT_SETTINGS.defaultMaxHunters);
+        const maxE = Math.max(1, parseInt(document.getElementById('global-max-escapers').value) || DEFAULT_SETTINGS.defaultMaxEscapers);
+        const snd = Boolean(document.getElementById('global-sound-enabled').checked);
+
+        const toSave = {
+          headstartMinutes: headstart,
+          totalDurationMinutes: duration,
+          normalPingIntervalSec: interval,
+          endgamePingIntervalSec: endgameInterval,
+          maxHunters: maxH,
+          maxEscapers: maxE,
+          soundEnabled: snd
+        };
+
+        localStorage.setItem('jachtseizoen_settings', JSON.stringify(toSave));
+        SoundFx.enabled = snd;
+
+        document.getElementById('cfg-max-hunters').value = maxH;
+        document.getElementById('cfg-max-escapers').value = maxE;
+        this.syncCapacityLabel();
+        this.toggleMenuDrawer(false);
+        alert("✅ Instellingen succesvol opgeslagen! Ze blijven bewaard bij een volgend bezoek.");
+      },
+
+      syncCapacityLabel() {
+        const maxH = document.getElementById('global-max-hunters').value;
+        const maxE = document.getElementById('global-max-escapers').value;
+        const capLabel = document.getElementById('host-capacity-summary');
+        if (capLabel) {
+          capLabel.innerText = `Max jagers: ${maxH} · Max vluchters: ${maxE}`;
+        }
+      },
+
+      // DOORLOPENDE GPS WATCH ZODAT EIGEN LOCATIE DIRECT BEKEND IS
+      startContinuousLocationWatch() {
+        if (!navigator.geolocation) {
+          this.showGpsStatusBanner("⚠️ Geolocation API wordt niet ondersteund door deze browser.");
+          return;
+        }
+
+        const onPos = (pos) => {
+          this.myLastKnownLat = pos.coords.latitude;
+          this.myLastKnownLng = pos.coords.longitude;
+          const accuracy = Math.round(pos.coords.accuracy || 0);
+
+          const banner = document.getElementById('gps-permission-banner');
+          if (banner) banner.style.display = 'none';
+
+          const hunterGpsInfo = document.getElementById('hunter-self-gps-status');
+          if (hunterGpsInfo) {
+            hunterGpsInfo.innerText = `Jouw GPS actief (${accuracy}m nauwkeurig).`;
+          }
+
+          const escGpsText = document.getElementById('escaper-gps-detail-text');
+          if (escGpsText) {
+            escGpsText.innerText = `GPS actief (${accuracy}m nauwkeurig). Wordt automatisch verzonden op het interval.`;
+          }
+
+          if (this.map) {
+            this.updateSelfMarkerOnMap();
+          }
+        };
+
+        const onErr = (err) => {
+          console.warn("GPS fout:", err);
+          let msg = "Kon GPS niet ophalen.";
+          if (err.code === 1) {
+            msg = "⚠️ Locatietoegang geweigerd. Zet locatietoestemming AAN in je browser.";
+          } else if (err.code === 2) {
+            msg = "⚠️ Geen GPS-signaal gevonden (controleer of GPS op je telefoon aan staat).";
+          } else if (err.code === 3) {
+            msg = "⚠️ GPS time-out bij het zoeken naar positie.";
+          }
+          this.showGpsStatusBanner(msg);
+
+          const hunterGpsInfo = document.getElementById('hunter-self-gps-status');
+          if (hunterGpsInfo) hunterGpsInfo.innerText = msg;
+        };
+
+        this.geoWatchId = navigator.geolocation.watchPosition(onPos, onErr, {
+          enableHighAccuracy: true,
+          maximumAge: 10000,
+          timeout: 15000
+        });
+      },
+
+      showGpsStatusBanner(text) {
+        const banner = document.getElementById('gps-permission-banner');
+        const textEl = document.getElementById('gps-permission-text');
+        if (banner && textEl) {
+          textEl.innerText = text;
+          banner.style.display = 'flex';
+        }
+      },
+
+      updateSelfMarkerOnMap() {
+        if (!this.map || this.myLastKnownLat == null || this.myLastKnownLng == null) return;
+
+        if (!this.myLocationMarker) {
+          this.myLocationMarker = L.circleMarker([this.myLastKnownLat, this.myLastKnownLng], {
+            color: '#0099ff',
+            fillColor: '#0099ff',
+            fillOpacity: 0.9,
+            radius: 8,
+            weight: 3
+          }).addTo(this.map);
+
+          this.myLocationMarker.bindTooltip("🔵 Jouw Locatie (Jager)", {
+            permanent: false,
+            direction: 'top'
+          });
+
+          // Als er nog geen enkele vluchter-ping was, centreer dan direct op eigen positie!
+          const activeEscapers = Object.values(this.escapersById).filter(e => e.lat != null);
+          if (activeEscapers.length === 0) {
+            this.map.setView([this.myLastKnownLat, this.myLastKnownLng], 16);
+          }
+        } else {
+          this.myLocationMarker.setLatLng([this.myLastKnownLat, this.myLastKnownLng]);
+        }
+      },
+
+      centerMapOnMyPosition() {
+        if (!this.map) return;
+        if (this.myLastKnownLat != null && this.myLastKnownLng != null) {
+          this.map.setView([this.myLastKnownLat, this.myLastKnownLng], 17);
+        } else {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              this.myLastKnownLat = pos.coords.latitude;
+              this.myLastKnownLng = pos.coords.longitude;
+              this.updateSelfMarkerOnMap();
+              this.map.setView([this.myLastKnownLat, this.myLastKnownLng], 17);
+            },
+            (err) => alert("Kon jouw locatie nog niet ophalen: " + err.message),
+            { enableHighAccuracy: true }
+          );
+        }
       },
 
       toggleMenuDrawer(open) {
@@ -912,11 +1190,6 @@
 
       closeMenuIfBackdrop(event) {
         if (event.target.id === 'menu-drawer') this.toggleMenuDrawer(false);
-      },
-
-      saveGlobalSettings() {
-        SoundFx.enabled = Boolean(document.getElementById('global-sound-enabled').checked);
-        this.toggleMenuDrawer(false);
       },
 
       getPlayerDocId() {
@@ -941,6 +1214,7 @@
           setTimeout(() => {
             this.initHunterMap();
             this.renderEscapersMapAndList();
+            this.updateSelfMarkerOnMap();
           }, 200);
         }
       },
@@ -975,7 +1249,9 @@
           headstartMinutes: parseInt(document.getElementById('cfg-headstart').value) || DEFAULT_SETTINGS.defaultHeadstartMinutes,
           totalDurationMinutes: parseInt(document.getElementById('cfg-duration').value) || DEFAULT_SETTINGS.defaultTotalDurationMinutes,
           normalPingIntervalSec: parseInt(document.getElementById('cfg-interval').value) || DEFAULT_SETTINGS.normalPingIntervalSec,
-          endgamePingIntervalSec: parseInt(document.getElementById('cfg-endgame-interval').value) || DEFAULT_SETTINGS.endgamePingIntervalSec
+          endgamePingIntervalSec: parseInt(document.getElementById('cfg-endgame-interval').value) || DEFAULT_SETTINGS.endgamePingIntervalSec,
+          maxHunters: parseInt(document.getElementById('cfg-max-hunters').value) || DEFAULT_SETTINGS.defaultMaxHunters,
+          maxEscapers: parseInt(document.getElementById('cfg-max-escapers').value) || DEFAULT_SETTINGS.defaultMaxEscapers
         };
 
         this.cachedGameData = {
@@ -1006,7 +1282,7 @@
         }
       },
 
-      // 2. MEEDOEN ALS MEDE-JAGER (ALS ER AL EEN LEIDER IS)
+      // 2. MEEDOEN ALS MEDE-JAGER
       async joinAsCoHunter() {
         SoundFx.getCtx();
         this.requestWakeLock();
@@ -1029,7 +1305,14 @@
           const gData = snap.data();
           this.cachedGameData = gData;
 
-          // Controleer wie de leider is
+          const maxHunters = gData?.settings?.maxHunters || DEFAULT_SETTINGS.defaultMaxHunters;
+          const huntersSnap = await db.collection('games').doc(code).collection('hunters').get();
+          const alreadyInside = huntersSnap.docs.some(d => d.id === this.getPlayerDocId());
+          if (!alreadyInside && huntersSnap.size >= maxHunters) {
+            alert(`Dit spel zit al vol met jagers (maximaal ${maxHunters} jagers toegestaan).`);
+            return;
+          }
+
           if (gData.leaderId && gData.leaderId !== this.getPlayerDocId()) {
             this.isLeader = false;
             alert(`Er is al een spelleider (${gData.leaderName || 'Jager 1'}). Jij sluit aan als mede-jager!`);
@@ -1081,6 +1364,15 @@
           }
           this.cachedGameData = snap.data();
 
+          const maxEscapers = this.cachedGameData?.settings?.maxEscapers || DEFAULT_SETTINGS.defaultMaxEscapers;
+          const escapersSnap = await db.collection('games').doc(code).collection('escapers').get();
+          const alreadyInside = escapersSnap.docs.some(d => d.id === this.getPlayerDocId());
+          if (!alreadyInside && escapersSnap.size >= maxEscapers) {
+            alert(`Dit spel zit vol (maximaal ${maxEscapers} vluchters).`);
+            this.showScreen('screen-start');
+            return;
+          }
+
           await db.collection('games').doc(code).collection('escapers').doc(this.getPlayerDocId()).set({
             playerId: this.getPlayerDocId(),
             playerName: this.playerName,
@@ -1111,7 +1403,6 @@
         }
       },
 
-      // START SPEL VANUIT SPELLEIDER
       async startGameFromHost() {
         SoundFx.sonarPing();
         this.requestWakeLock();
@@ -1132,7 +1423,9 @@
             headstartMinutes: headstartMin,
             totalDurationMinutes: durationMin,
             normalPingIntervalSec: parseInt(document.getElementById('cfg-interval').value) || DEFAULT_SETTINGS.normalPingIntervalSec,
-            endgamePingIntervalSec: parseInt(document.getElementById('cfg-endgame-interval').value) || DEFAULT_SETTINGS.endgamePingIntervalSec
+            endgamePingIntervalSec: parseInt(document.getElementById('cfg-endgame-interval').value) || DEFAULT_SETTINGS.endgamePingIntervalSec,
+            maxHunters: parseInt(document.getElementById('cfg-max-hunters').value) || DEFAULT_SETTINGS.defaultMaxHunters,
+            maxEscapers: parseInt(document.getElementById('cfg-max-escapers').value) || DEFAULT_SETTINGS.defaultMaxEscapers
           }
         };
 
@@ -1149,7 +1442,6 @@
         this.tickClocks();
       },
 
-      // BERICHT VERSTUREN DOOR SPELLEIDER IN EEN LOPEND SPEL
       async sendLeaderBroadcast() {
         const input = document.getElementById('leader-broadcast-input');
         const text = input?.value.trim();
@@ -1175,7 +1467,6 @@
         document.getElementById('broadcast-modal').classList.remove('active');
       },
 
-      // TIJD VERLENGEN VOORSTEL DOOR SPELLEIDER
       async requestTimeExtension(minutes) {
         if (!confirm(`Wil je een voorstel doen om het spel met ${minutes} minuten te verlengen? Alle spelers moeten akkoord gaan.`)) return;
 
@@ -1186,7 +1477,7 @@
           proposedBy: this.playerName,
           time: Date.now(),
           status: 'pending',
-          votes: { [this.getPlayerDocId()]: true } // leider stemt automatisch ja
+          votes: { [this.getPlayerDocId()]: true }
         };
 
         if (isFirebaseReady && db && this.currentRoomCode) {
@@ -1212,7 +1503,6 @@
           prop.votes = prop.votes || {};
           prop.votes[App.getPlayerDocId()] = approved;
 
-          // Controleer stemmen van alle deelnemers
           const escapersSnap = await roomRef.collection('escapers').get();
           const huntersSnap = await roomRef.collection('hunters').get();
           const totalPlayers = escapersSnap.size + huntersSnap.size;
@@ -1231,9 +1521,8 @@
                 time: Date.now()
               }
             });
-            App.logEvent(App.currentRoomCode, `Verlenging van ${prop.minutes} min afgewezen door een speler.`);
+            App.logEvent(App.currentRoomCode, `Verlenging van ${prop.minutes} min afgewezen.`);
           } else if (voteKeys.length >= totalPlayers) {
-            // IEDEREEN AKKOORD -> VERLENG DE TIJD!
             prop.status = 'accepted';
             const extraMs = prop.minutes * 60 * 1000;
             const newEnd = (data.gameEndsAt || Date.now()) + extraMs;
@@ -1248,14 +1537,13 @@
                 time: Date.now()
               }
             });
-            App.logEvent(App.currentRoomCode, `Tijd succesvol verlengd met ${prop.minutes} minuten (iedereen akkoord).`);
+            App.logEvent(App.currentRoomCode, `Tijd succesvol verlengd met ${prop.minutes} minuten.`);
           } else {
             transaction.update(roomRef, { extensionProposal: prop });
           }
         });
       },
 
-      // SPEL STOPPEN DOOR SPELLEIDER -> VLUCHTERS WINNEN, PUNT VOOR NIET-GETIKTE VLUCHTERS
       async stopGameByHost() {
         if (!confirm("Spel stoppen door de spelleider? De vluchters winnen en niet-getikte vluchters krijgen 1 punt.")) return;
 
@@ -1291,7 +1579,6 @@
         }
       },
 
-      // BEHEER: GLOBALE STATISTIEKEN BIJWERKEN IN FIRESTORE
       async updatePlayerGlobalStats(uncaughtEscapers) {
         if (!isFirebaseReady || !db) return;
         const allParticipants = [
@@ -1345,7 +1632,6 @@
         alert(`🛑 Het spel is gestopt door de spelleider! De vluchters hebben gewonnen.${pointsText}`);
       },
 
-      // LUISTEREN NAAR SPELKAMER & ACTIES
       listenToRoomCollections(code) {
         if (this.gameDocUnsubscribe) this.gameDocUnsubscribe();
         if (this.escapersUnsubscribe) this.escapersUnsubscribe();
@@ -1360,7 +1646,6 @@
             this.updateHunterLeaderUI();
           }
 
-          // 1. Pop-up bericht van spelleider
           const bcast = this.cachedGameData.activeBroadcast;
           if (bcast && bcast.id !== this.lastHandledBroadcastId) {
             this.lastHandledBroadcastId = bcast.id;
@@ -1369,7 +1654,6 @@
             document.getElementById('broadcast-modal').classList.add('active');
           }
 
-          // 2. Pop-up voor tijdverlenging
           const prop = this.cachedGameData.extensionProposal;
           if (prop && prop.status === 'pending' && prop.id !== this.lastHandledProposalId) {
             const myVote = prop.votes?.[this.getPlayerDocId()];
@@ -1454,6 +1738,8 @@
           ['escaper-timer', 'hunter-timer'].forEach(id => {
             const el = document.getElementById(id); if (el) el.innerText = '--:--';
           });
+          const hPing = document.getElementById('hunter-ping-timer');
+          if (hPing) hPing.innerText = '--:--';
           return;
         }
 
@@ -1468,6 +1754,16 @@
           const hntBadge = document.getElementById('hunter-status-badge');
           if (escBadge) { escBadge.className = 'badge badge-orange'; escBadge.innerText = 'Voorsprong Loopt'; }
           if (hntBadge) { hntBadge.className = 'badge badge-blue'; hntBadge.innerText = 'Blijf Wachten (Voorsprong)'; }
+
+          const hPing = document.getElementById('hunter-ping-timer');
+          const hStatus = document.getElementById('hunter-next-ping-status');
+          if (hPing) hPing.innerText = '--:--';
+          if (hStatus) hStatus.innerText = 'Begint zodra voorsprong voorbij is';
+
+          const ePing = document.getElementById('escaper-ping-timer');
+          const eStatus = document.getElementById('escaper-next-ping-status');
+          if (ePing) ePing.innerText = '--:--';
+          if (eStatus) eStatus.innerText = 'Begint zodra voorsprong voorbij is';
           return;
         }
 
@@ -1478,32 +1774,44 @@
         if (escBadge) { escBadge.className = 'badge badge-green'; escBadge.innerText = 'De Jacht is Begonnen!'; }
         if (hntBadge) { hntBadge.className = 'badge badge-green'; hntBadge.innerText = 'Jacht Geopend - Zoeken!'; }
 
-        if (this.myRole === 'escaper') {
-          this.tickEscaperPingCountdown(now, headstartEnd);
-        }
-      },
+        // BEREKENING VAN DE PING-CYCLUS (VOOR JAGERS EN VLUCHTERS IDENTIEK)
+        const isEndgame = remGameMs < ((data.settings?.endgameThresholdMinutes || DEFAULT_SETTINGS.endgameThresholdMinutes) * 60 * 1000);
+        const intervalSec = isEndgame
+          ? (data.settings?.endgamePingIntervalSec || DEFAULT_SETTINGS.endgamePingIntervalSec)
+          : (data.settings?.normalPingIntervalSec || DEFAULT_SETTINGS.normalPingIntervalSec);
+        const intervalMs = Math.max(10, intervalSec) * 1000;
 
-      tickEscaperPingCountdown(now, huntStartMs) {
-        const pingTimerEl = document.getElementById('escaper-ping-timer');
-        if (!pingTimerEl) return;
-        const intervalMs = (this.cachedGameData?.settings?.normalPingIntervalSec || 180) * 1000;
-        const elapsed = Math.max(0, now - huntStartMs);
+        const elapsed = Math.max(0, now - headstartEnd);
         const cycle = Math.floor(elapsed / intervalMs);
-        const nextMs = huntStartMs + ((cycle + 1) * intervalMs);
-        const remMs = Math.max(0, nextMs - now);
+        const nextMs = headstartEnd + ((cycle + 1) * intervalMs);
+        const remPingMs = Math.max(0, nextMs - now);
 
-        if (this.nextPingTimeMs !== 0 && cycle > this.lastTriggeredPingCycle) {
-          this.lastTriggeredPingCycle = cycle;
-          this.forceEscaperPingNow();
-        } else if (this.nextPingTimeMs === 0) {
-          this.lastTriggeredPingCycle = cycle;
-          this.nextPingTimeMs = nextMs;
-        }
-
-        const totalSec = Math.floor(remMs / 1000);
+        const totalSec = Math.floor(remPingMs / 1000);
         const mins = Math.floor(totalSec / 60);
         const secs = totalSec % 60;
-        pingTimerEl.innerText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        const pingTimeFormatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+        // 1. Toon aan Jagers wanneer de volgende ping verwacht wordt
+        const hPing = document.getElementById('hunter-ping-timer');
+        const hStatus = document.getElementById('hunter-next-ping-status');
+        if (hPing) hPing.innerText = pingTimeFormatted;
+        if (hStatus) hStatus.innerText = isEndgame ? "⚡ Finale: snelle pings!" : "Nieuwe locatie vluchters over:";
+
+        // 2. Toon aan Vluchters en verstuur locatie
+        if (this.myRole === 'escaper') {
+          const ePing = document.getElementById('escaper-ping-timer');
+          const eStatus = document.getElementById('escaper-next-ping-status');
+          if (ePing) ePing.innerText = pingTimeFormatted;
+          if (eStatus) eStatus.innerText = "Jouw GPS wordt doorgestuurd over:";
+
+          if (this.nextPingTimeMs !== 0 && cycle > this.lastTriggeredPingCycle) {
+            this.lastTriggeredPingCycle = cycle;
+            this.forceEscaperPingNow();
+          } else if (this.nextPingTimeMs === 0) {
+            this.lastTriggeredPingCycle = cycle;
+            this.nextPingTimeMs = nextMs;
+          }
+        }
       },
 
       renderTimerDisplay(remainingMs) {
@@ -1524,10 +1832,14 @@
       },
 
       forceEscaperPingNow() {
-        if (!navigator.geolocation) return;
-        navigator.geolocation.getCurrentPosition(pos => {
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
+        if (!navigator.geolocation) {
+          this.showGpsStatusBanner("GPS niet beschikbaar.");
+          return;
+        }
+
+        const sendCoords = (lat, lng) => {
+          this.myLastKnownLat = lat;
+          this.myLastKnownLng = lng;
           const docId = this.getPlayerDocId();
           if (isFirebaseReady && db && this.currentRoomCode) {
             db.collection('games').doc(this.currentRoomCode).collection('escapers').doc(docId).set({
@@ -1535,28 +1847,44 @@
               playerName: this.playerName,
               catchCode: this.catchCode,
               status: 'active',
-              lat, lng, time: Date.now()
+              lat: lat,
+              lng: lng,
+              time: Date.now()
             }, { merge: true });
           }
-        }, err => console.warn(err.message), { enableHighAccuracy: true });
+        };
+
+        navigator.geolocation.getCurrentPosition(
+          pos => sendCoords(pos.coords.latitude, pos.coords.longitude),
+          err => {
+            console.warn("Kon huidige fix niet ophalen, gebruik laatst bekende:", err);
+            if (this.myLastKnownLat != null && this.myLastKnownLng != null) {
+              sendCoords(this.myLastKnownLat, this.myLastKnownLng);
+            }
+          },
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
       },
 
       startHunterLoop() {
         const sendPos = () => {
           if (!navigator.geolocation) return;
           navigator.geolocation.getCurrentPosition(pos => {
-            const hLat = pos.coords.latitude;
-            const hLng = pos.coords.longitude;
+            this.myLastKnownLat = pos.coords.latitude;
+            this.myLastKnownLng = pos.coords.longitude;
             const docId = this.getPlayerDocId();
             if (isFirebaseReady && db && this.currentRoomCode) {
               db.collection('games').doc(this.currentRoomCode).collection('hunters').doc(docId).set({
                 playerId: docId,
                 playerName: this.playerName,
                 isLeader: this.isLeader,
-                lat: hLat, lng: hLng, time: Date.now()
+                lat: this.myLastKnownLat,
+                lng: this.myLastKnownLng,
+                time: Date.now()
               }, { merge: true });
             }
-          });
+            if (this.map) this.updateSelfMarkerOnMap();
+          }, err => console.warn(err), { enableHighAccuracy: true });
         };
         sendPos();
         setInterval(sendPos, 30000);
@@ -1564,8 +1892,25 @@
 
       initHunterMap() {
         if (this.map) return;
-        this.map = L.map('hunter-map').setView([DEFAULT_SETTINGS.defaultStartLat, DEFAULT_SETTINGS.defaultStartLng], 15);
+        const initialLat = this.myLastKnownLat || DEFAULT_SETTINGS.defaultStartLat;
+        const initialLng = this.myLastKnownLng || DEFAULT_SETTINGS.defaultStartLng;
+
+        this.map = L.map('hunter-map').setView([initialLat, initialLng], 15);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(this.map);
+
+        if (this.myLastKnownLat != null) {
+          this.updateSelfMarkerOnMap();
+        } else {
+          navigator.geolocation.getCurrentPosition(pos => {
+            this.myLastKnownLat = pos.coords.latitude;
+            this.myLastKnownLng = pos.coords.longitude;
+            this.updateSelfMarkerOnMap();
+            const activeEscapers = Object.values(this.escapersById).filter(e => e.lat != null);
+            if (activeEscapers.length === 0) {
+              this.map.setView([this.myLastKnownLat, this.myLastKnownLng], 16);
+            }
+          }, () => {}, { enableHighAccuracy: true });
+        }
       },
 
       renderEscapersMapAndList() {
@@ -1606,6 +1951,9 @@
       fitAllEscapersOnMap() {
         if (!this.map) return;
         const pts = Object.values(this.escapersById).filter(e => e.lat != null).map(e => [e.lat, e.lng]);
+        if (this.myLastKnownLat != null) {
+          pts.push([this.myLastKnownLat, this.myLastKnownLng]);
+        }
         if (pts.length > 0) this.map.fitBounds(pts, { padding: [30, 30] });
       },
 
@@ -1628,7 +1976,7 @@
         }
       },
 
-      // BEHEERDER FUNCTIES & PINCODE
+      // BEHEERDER PINCODE & NUMERIEK KEYPAD (PIN: 54321)
       openAdminPinModal() {
         this.toggleMenuDrawer(false);
         document.getElementById('admin-pin-modal').classList.add('active');
@@ -1637,6 +1985,22 @@
       closeAdminPinModal() {
         document.getElementById('admin-pin-modal').classList.remove('active');
       },
+      pressPinKey(digit) {
+        const pinInput = document.getElementById('admin-pin-input');
+        if (pinInput && pinInput.value.length < 5) {
+          pinInput.value += digit;
+        }
+      },
+      clearPinKey() {
+        const pinInput = document.getElementById('admin-pin-input');
+        if (pinInput) pinInput.value = '';
+      },
+      backspacePinKey() {
+        const pinInput = document.getElementById('admin-pin-input');
+        if (pinInput && pinInput.value.length > 0) {
+          pinInput.value = pinInput.value.slice(0, -1);
+        }
+      },
       verifyAdminPin() {
         const entered = document.getElementById('admin-pin-input').value.trim();
         if (entered === DEFAULT_SETTINGS.adminPin) {
@@ -1644,7 +2008,8 @@
           this.showScreen('screen-admin');
           this.refreshAdminDashboard();
         } else {
-          alert("Onjuiste pincode!");
+          alert("Onjuiste pincode! De beheerpincode is 54321.");
+          this.clearPinKey();
         }
       },
 
@@ -1654,7 +2019,6 @@
           return;
         }
 
-        // 1. Actieve spellen ophalen
         const gamesSnap = await db.collection('games').get();
         let gamesHtml = '';
         for (const doc of gamesSnap.docs) {
@@ -1678,7 +2042,6 @@
         }
         document.getElementById('admin-active-games').innerHTML = gamesHtml || '<div>Geen actieve spellen op dit moment.</div>';
 
-        // 2. Spelersstatistieken & punten
         const statsSnap = await db.collection('player_stats').get();
         let statsHtml = '';
         statsSnap.forEach(d => {
@@ -1692,7 +2055,6 @@
         });
         document.getElementById('admin-player-stats').innerHTML = statsHtml || '<div>Nog geen spelersstatistieken geregistreerd.</div>';
 
-        // 3. Logboek
         const logsSnap = await db.collection('game_logs').orderBy('timestamp', 'desc').limit(25).get();
         let logsHtml = '';
         logsSnap.forEach(d => {
@@ -1714,6 +2076,28 @@
           await this.logEvent(roomCode, `Spel geforceerd beëindigd via Beheerderspaneel.`);
           this.refreshAdminDashboard();
         }
+      },
+
+      returnToStartScreen() {
+        this.showScreen('screen-start');
+        this.renderScoreboardBoxes();
+      },
+
+      renderScoreboardBoxes() {
+        const scores = this.cachedGameData?.scores || this.playerScores || {};
+        const entries = Object.entries(scores);
+        const html = entries.length === 0
+          ? '<div style="font-size:12px;color:var(--text-gray);">Nog geen punten behaald.</div>'
+          : `<div style="font-size:12px;font-weight:800;color:var(--primary-green);margin-bottom:6px;text-transform:uppercase;">🏅 Puntenoverzicht Vluchters</div>` +
+            entries.map(([name, pts]) => `<div class="score-item"><span>🏃 ${name}</span><strong>${pts} pt${pts === 1 ? '' : 'n'}</strong></div>`).join('');
+
+        ['start-scoreboard', 'gameover-scoreboard'].forEach(id => {
+          const box = document.getElementById(id);
+          if (box) {
+            box.innerHTML = html;
+            box.style.display = 'block';
+          }
+        });
       },
 
       calculateHaversine(lat1, lon1, lat2, lon2) {
