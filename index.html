@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Jachtseizoen Buurt Game v0.1.6</title>
+  <title>Jachtseizoen Buurt Game v0.1.7</title>
   
   <!-- Leaflet CSS voor interactieve open street map -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -592,7 +592,7 @@
         </div>
       </div>
 
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.6</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.7</div>
     </div>
 
     <!-- SCHERM 2: LOBBY (VOOR START & REMATCH) -->
@@ -644,7 +644,7 @@
       <button class="btn btn-outline" onclick="App.leaveCurrentRoom()" style="margin-top: 12px;">
         🚪 Kamer Verlaten
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.6</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.7</div>
     </div>
 
     <!-- SCHERM 3: INSTELLINGEN BEWERKEN (ALLE OUDE & NIEUWE PARAMETERS) -->
@@ -768,7 +768,7 @@
       </div>
 
       <button class="btn btn-outline" onclick="App.showScreen('screen-lobby')" style="margin-top: auto;">⬅️ Terug naar Lobby</button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.6</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.7</div>
     </div>
 
     <!-- SCHERM 4: VLUCHTER TIJDENS HET SPEL -->
@@ -824,7 +824,7 @@
       <button class="btn btn-red" onclick="App.leaveCurrentRoom()" style="margin-top: 8px;">
         🚪 Spel Verlaten
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.6</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.7</div>
     </div>
 
     <!-- SCHERM 5: JAGER TIJDENS HET SPEL -->
@@ -911,7 +911,7 @@
       <button class="btn btn-outline" onclick="App.leaveCurrentRoom()">
         🚪 Spel Verlaten
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.6</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.7</div>
     </div>
 
     <!-- SCHERM 6: RESULTAAT / STATUS SCHERM DETAILS -->
@@ -941,7 +941,7 @@
           🚪 Kamer Helemaal Verlaten
         </button>
       </div>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.6</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.7</div>
     </div>
 
     <!-- SCHERM 7: BEHEERDERS PANEEL -->
@@ -969,7 +969,7 @@
       <button class="btn btn-outline" onclick="App.showScreen('screen-start')" style="margin-top:auto;">
         ⬅️ Sluit Beheer
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.6</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.7</div>
     </div>
 
   </div>
@@ -1886,40 +1886,66 @@
       },
 
       async startRoundFromLobby() {
-        if (!this.isLeader) return;
-        SoundFx.sonarPing();
+        if (!this.isLeader) {
+          alert("Alleen de spelleider kan het spel starten.");
+          return;
+        }
+        try {
+          SoundFx.sonarPing();
+        } catch (e) {}
         this.requestWakeLock();
 
         const s = this.cachedGameData?.settings || this.saveCurrentSettingsToStorage();
-        const headstartMin = s.headstartMinutes || DEFAULT_SETTINGS.defaultHeadstartMinutes;
-        const durationMin = Math.min(DEFAULT_SETTINGS.maxGameDurationMinutes, s.totalDurationMinutes || DEFAULT_SETTINGS.defaultTotalDurationMinutes);
+        const headstartMin = parseInt(s.headstartMinutes) || DEFAULT_SETTINGS.defaultHeadstartMinutes;
+        const durationMin = Math.min(
+          DEFAULT_SETTINGS.maxGameDurationMinutes,
+          parseInt(s.totalDurationMinutes) || DEFAULT_SETTINGS.defaultTotalDurationMinutes
+        );
 
         const now = Date.now();
         const headstartEndsAt = now + (headstartMin * 60 * 1000);
         const gameEndsAt = headstartEndsAt + (durationMin * 60 * 1000);
         const absoluteMaxEnd = now + (DEFAULT_SETTINGS.maxGameDurationMinutes * 60 * 1000);
 
+        const updatePayload = {
+          phase: 'headstart',
+          roundStartedAt: now,
+          headstartEndsAt: headstartEndsAt,
+          gameEndsAt: Math.min(gameEndsAt, absoluteMaxEnd),
+          absoluteMaxEndsAt: absoluteMaxEnd,
+          totalExtensionMinutes: 0,
+          catchTimeline: [],
+          winner: null
+        };
+
+        // Werk lokale staat direct bij zodat de spelleider meteen naar het spelscherm gaat
+        this.cachedGameData = {
+          ...(this.cachedGameData || {}),
+          ...updatePayload,
+          settings: s
+        };
+        this.showScreen('screen-hunter');
+        this.startHunterLoop();
+        this.updateHunterLeaderUI();
+        this.tickClocks();
+
         if (isFirebaseReady && db && this.currentRoomCode) {
-          const escSnap = await db.collection('games').doc(this.currentRoomCode).collection('escapers').get();
-          const batch = db.batch();
-          escSnap.forEach(d => {
-            batch.update(d.ref, { status: 'active', caughtAt: null, caughtBy: null });
-          });
-
-          const updatePayload = {
-            phase: 'headstart',
-            roundStartedAt: now,
-            headstartEndsAt: headstartEndsAt,
-            gameEndsAt: Math.min(gameEndsAt, absoluteMaxEnd),
-            absoluteMaxEndsAt: absoluteMaxEnd,
-            totalExtensionMinutes: 0,
-            catchTimeline: [],
-            winner: null
-          };
-          batch.update(db.collection('games').doc(this.currentRoomCode), updatePayload);
-          await batch.commit();
-
-          await this.logEvent(this.currentRoomCode, `Nieuwe ronde gestart door spelleider met ${headstartMin} min voorsprong.`);
+          try {
+            const roomRef = db.collection('games').doc(this.currentRoomCode);
+            const escSnap = await roomRef.collection('escapers').get();
+            const batch = db.batch();
+            escSnap.forEach(d => {
+              batch.update(d.ref, { status: 'active', caughtAt: null, caughtBy: null });
+            });
+            batch.set(roomRef, updatePayload, { merge: true });
+            await batch.commit();
+            await this.logEvent(this.currentRoomCode, `Nieuwe ronde gestart door spelleider met ${headstartMin} min voorsprong.`);
+          } catch (err) {
+            console.warn("Batch commit fout, probeer directe update:", err);
+            await db.collection('games').doc(this.currentRoomCode).set(updatePayload, { merge: true }).catch(e2 => {
+              alert("Kon spelstatus niet opslaan in de database: " + e2.message);
+            });
+          }
         }
       },
 
