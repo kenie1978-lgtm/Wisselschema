@@ -543,6 +543,22 @@
         <span>Let op het verkeer! Niet rennen met je ogen vast op het scherm.</span>
       </div>
 
+      <div id="active-session-banner" class="card" style="display:none; border-color:var(--primary-green); background:rgba(0,210,106,0.12); padding:12px 14px; margin-bottom:14px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <div>
+            <div style="font-size:12px; font-weight:800; color:var(--primary-green); text-transform:uppercase;">
+              <span class="pulse"></span> Actief Spel Gevonden
+            </div>
+            <div id="active-session-summary" style="font-size:12px; color:#fff; margin-top:2px;">
+              Kamer ---- · Rol: -
+            </div>
+          </div>
+          <button class="btn btn-green btn-small" onclick="App.resumeSavedSessionNow()">
+            Ga terug
+          </button>
+        </div>
+      </div>
+
       <div id="gps-permission-banner" class="safety-banner danger" style="display:none;">
         <span>📍</span>
         <span id="gps-permission-text">Locatie-toegang controleren...</span>
@@ -1205,6 +1221,7 @@
       pendingActionAfterCleanup: null,
 
       init() {
+        this.loadOrCreatePersistentPlayerId();
         document.getElementById('escaper-catch-code').innerText = this.catchCode;
         this.loadSavedPlayerName();
         this.loadSavedSettings();
@@ -1216,8 +1233,158 @@
           if (!document.hidden) {
             this.requestWakeLock();
             this.tickClocks();
+            if (this.currentRoomCode && isFirebaseReady && db) {
+              this.listenToRoomCollections(this.currentRoomCode);
+            }
           }
         });
+
+        this.tryAutoResumeSession();
+      },
+
+      loadOrCreatePersistentPlayerId() {
+        let pid = localStorage.getItem('jachtseizoen_player_id');
+        if (!pid) {
+          pid = 'player_' + Math.random().toString(36).slice(2, 10);
+          localStorage.setItem('jachtseizoen_player_id', pid);
+        }
+        this.playerId = pid;
+
+        let savedCode = localStorage.getItem('jachtseizoen_catch_code');
+        if (!savedCode) {
+          savedCode = Math.floor(1000 + Math.random() * 9000).toString();
+          localStorage.setItem('jachtseizoen_catch_code', savedCode);
+        }
+        this.catchCode = savedCode;
+      },
+
+      saveActiveSessionState(roomCode) {
+        if (!roomCode) return;
+        const session = {
+          roomCode: roomCode,
+          playerName: this.playerName || this.getEnteredPlayerName(),
+          myRole: this.myRole,
+          isLeader: Boolean(this.isLeader),
+          isMyReady: Boolean(this.isMyReady),
+          catchCode: this.catchCode,
+          savedAt: Date.now()
+        };
+        localStorage.setItem('jachtseizoen_active_session', JSON.stringify(session));
+        this.renderStartActiveSessionBanner(session);
+      },
+
+      clearActiveSessionState() {
+        localStorage.removeItem('jachtseizoen_active_session');
+        this.renderStartActiveSessionBanner(null);
+      },
+
+      getSavedActiveSession() {
+        const raw = localStorage.getItem('jachtseizoen_active_session');
+        if (!raw) return null;
+        try {
+          const parsed = JSON.parse(raw);
+          if (!parsed || !parsed.roomCode) return null;
+          if (parsed.savedAt && (Date.now() - parsed.savedAt) > (6 * 60 * 60 * 1000)) {
+            this.clearActiveSessionState();
+            return null;
+          }
+          return parsed;
+        } catch (e) {
+          return null;
+        }
+      },
+
+      renderStartActiveSessionBanner(session) {
+        const banner = document.getElementById('active-session-banner');
+        const summary = document.getElementById('active-session-summary');
+        if (!banner || !summary) return;
+        if (!session || !session.roomCode) {
+          banner.style.display = 'none';
+          return;
+        }
+        const roleLabel = session.myRole === 'hunter'
+          ? (session.isLeader ? 'Jager (Spelleider)' : 'Jager')
+          : 'Vluchter';
+        summary.innerText = `Kamer ${session.roomCode} · Rol: ${roleLabel}`;
+        banner.style.display = 'block';
+      },
+
+      async resumeSavedSessionNow() {
+        const session = this.getSavedActiveSession();
+        if (!session) return;
+        this.currentRoomCode = session.roomCode;
+        if (session.playerName) {
+          this.playerName = session.playerName;
+          const nameInput = document.getElementById('player-name-input');
+          if (nameInput) nameInput.value = session.playerName;
+        }
+        this.myRole = session.myRole || 'escaper';
+        this.isLeader = Boolean(session.isLeader);
+        this.isMyReady = Boolean(session.isMyReady);
+        if (session.catchCode) {
+          this.catchCode = session.catchCode;
+          const codeEl = document.getElementById('escaper-catch-code');
+          if (codeEl) codeEl.innerText = this.catchCode;
+        }
+
+        this.requestWakeLock();
+
+        if (isFirebaseReady && db) {
+          try {
+            const snap = await db.collection('games').doc(session.roomCode).get();
+            if (!snap.exists || snap.data().phase === 'finished' || snap.data().phase === 'stopped_by_host') {
+              this.clearActiveSessionState();
+              return;
+            }
+            const gData = snap.data();
+            this.cachedGameData = gData;
+            this.isLeader = (this.myRole === 'hunter' && gData.leaderId === this.getPlayerDocId());
+
+            if (this.myRole === 'escaper') {
+              const escDoc = await db.collection('games').doc(session.roomCode).collection('escapers').doc(this.getPlayerDocId()).get();
+              if (escDoc.exists) {
+                this.isMyReady = Boolean(escDoc.data().isReady);
+                if (escDoc.data().catchCode) this.catchCode = escDoc.data().catchCode;
+              }
+            } else if (this.myRole === 'hunter') {
+              const hntDoc = await db.collection('games').doc(session.roomCode).collection('hunters').doc(this.getPlayerDocId()).get();
+              if (hntDoc.exists) {
+                this.isMyReady = Boolean(hntDoc.data().isReady);
+              }
+            }
+
+            this.saveActiveSessionState(session.roomCode);
+            this.listenToRoomCollections(session.roomCode);
+
+            if (gData.phase === 'lobby') {
+              this.enterLobbyScreen();
+            } else if (gData.phase === 'headstart' || gData.phase === 'hunting') {
+              if (this.myRole === 'escaper') {
+                this.showScreen('screen-escaper');
+                this.startEscaperLoop();
+              } else {
+                this.showScreen('screen-hunter');
+                this.startHunterLoop();
+                this.updateHunterLeaderUI();
+              }
+            }
+            this.tickClocks();
+          } catch (e) {
+            console.warn("Kon sessie niet hervatten:", e);
+          }
+        } else {
+          this.renderStartActiveSessionBanner(session);
+        }
+      },
+
+      async tryAutoResumeSession() {
+        const session = this.getSavedActiveSession();
+        if (!session) return;
+        this.renderStartActiveSessionBanner(session);
+        if (isFirebaseReady && auth && !currentUid) {
+          await new Promise(resolve => setTimeout(resolve, 600));
+        }
+        await this.resumeSavedSessionNow();
       },
 
       loadSavedPlayerName() {
@@ -1695,6 +1862,7 @@
           };
         }
 
+        this.saveActiveSessionState(roomCode);
         this.enterLobbyScreen();
       },
 
@@ -1773,6 +1941,7 @@
           this.isLeader = false;
         }
 
+        this.saveActiveSessionState(code);
         this.enterLobbyScreen();
       },
 
@@ -2081,6 +2250,7 @@
           if (this.escapersUnsubscribe) this.escapersUnsubscribe();
           if (this.huntersUnsubscribe) this.huntersUnsubscribe();
 
+          this.clearActiveSessionState();
           this.currentRoomCode = null;
           this.cachedGameData = null;
           this.escapersById = {};
