@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Jachtseizoen Buurt Game v0.1.18</title>
+  <title>Jachtseizoen Buurt Game v0.1.19</title>
 
   <!-- Leaflet CSS voor interactieve open street map -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -620,7 +620,7 @@
         </div>
       </div>
 
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.18</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.19</div>
     </div>
 
     <!-- SCHERM 2: LOBBY (VOOR START & REMATCH) -->
@@ -672,7 +672,7 @@
       <button class="btn btn-outline" onclick="App.leaveCurrentRoom()" style="margin-top: 12px;">
         🚪 Kamer Verlaten
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.18</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.19</div>
     </div>
 
     <!-- SCHERM 3: INSTELLINGEN BEWERKEN -->
@@ -793,7 +793,7 @@
       </div>
 
       <button class="btn btn-outline" onclick="App.showScreen('screen-lobby')" style="margin-top: auto;">⬅️ Terug naar Lobby</button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.18</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.19</div>
     </div>
 
     <!-- SCHERM 4: VLUCHTER TIJDENS HET SPEL -->
@@ -826,11 +826,11 @@
 
       <div class="radar-box">
         <div style="font-size: 12px; color: var(--text-gray); text-transform: uppercase; font-weight: 700;">
-          Dichtstbijzijnde Jager
+          Afstand bij Laatste Locatie-Ping
         </div>
         <div id="escaper-distance-display" class="distance-big">-- m</div>
         <div id="escaper-proximity-label" style="font-size: 13px; color: var(--text-gray);">
-          📡 Wachten op jager-locatie...
+          📡 Afstand wordt bijgewerkt bij elke ping
         </div>
       </div>
 
@@ -849,12 +849,23 @@
       <button class="btn btn-red" onclick="App.leaveCurrentRoom()" style="margin-top: 8px;">
         🚪 Spel Verlaten
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.18</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.19</div>
     </div>
 
     <!-- SCHERM 5: JAGER TIJDENS HET SPEL -->
     <div id="screen-hunter" class="screen">
       <div id="hunter-status-badge" class="badge badge-blue">Wachtstand (Voorsprong)</div>
+      
+      <!-- TELLER GEPAKT VOOR JAGERS -->
+      <div id="hunter-caught-count-box" class="card" style="text-align:center; padding:10px; margin-bottom:10px; border-color:var(--primary-orange); background:rgba(255,119,0,0.1);">
+        <div style="font-size:11px; text-transform:uppercase; color:var(--text-gray); font-weight:700;">
+          Status Vluchters
+        </div>
+        <div id="hunter-caught-count-text" style="font-size:18px; font-weight:900; color:#fff; margin-top:2px;">
+          0 van 0 vluchters gepakt
+        </div>
+      </div>
+
       <div id="hunter-leader-info" style="text-align:center; font-size:12px; margin-bottom:8px; color:#ffb366;"></div>
       <div id="hunter-caught-banner" class="caught-alert-banner"></div>
       <div id="hunter-zone-alert" class="zone-alert-card"></div>
@@ -937,7 +948,7 @@
       <button class="btn btn-outline" onclick="App.leaveCurrentRoom()">
         🚪 Spel Verlaten
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.18</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.19</div>
     </div>
 
     <!-- SCHERM 6: RESULTAAT / STATUS SCHERM DETAILS -->
@@ -967,7 +978,7 @@
           🚪 Kamer Helemaal Verlaten
         </button>
       </div>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.18</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.19</div>
     </div>
 
     <!-- SCHERM 7: BEHEERDERS PANEEL -->
@@ -995,7 +1006,7 @@
       <button class="btn btn-outline" onclick="App.showScreen('screen-start')" style="margin-top:auto;">
         ⬅️ Sluit Beheer
       </button>
-      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.18</div>
+      <div class="app-version-footer">Jachtseizoen Buurt Game v0.1.19</div>
     </div>
 
   </div>
@@ -1019,11 +1030,11 @@
     </div>
   </div>
 
-  <!-- POP-UP MODAL VOOR BERICHT VAN DE SPELLEIDER -->
+  <!-- POP-UP MODAL VOOR BERICHT VAN DE SPELLEIDER / GEPAKT MELDING -->
   <div id="broadcast-modal" class="modal-overlay">
     <div class="modal-box">
       <div style="font-size:36px; margin-bottom:6px;">📢</div>
-      <h3 style="color:var(--primary-orange); margin-bottom:8px;">Bericht van de Spelleider</h3>
+      <h3 id="broadcast-modal-title" style="color:var(--primary-orange); margin-bottom:8px;">Bericht van de Spelleider</h3>
       <p id="broadcast-modal-text" style="font-size:15px; font-weight:700; color:#fff; margin-bottom:18px; line-height:1.4;"></p>
       <button class="btn btn-orange" onclick="App.closeBroadcastModal()">Begrepen (Sluiten)</button>
     </div>
@@ -1092,13 +1103,13 @@
      * ===========================================================================
      */
     const firebaseConfig = {
-  apiKey: "AIzaSyAJfQVut1ps1YVZ-Qi3gnwWAMGZNHrOlBY",
-  authDomain: "jachtseizoen-de03d.firebaseapp.com",
-  projectId: "jachtseizoen-de03d",
-  storageBucket: "jachtseizoen-de03d.firebasestorage.app",
-  messagingSenderId: "205583761997",
-  appId: "1:205583761997:web:b193215eb556de543b9204"
-};
+      apiKey: "AIzaSyD-VOORBEELD-Vervang-Met-Jouw-Eigen-ApiKey-1234567890",
+      authDomain: "jachtseizoen-buurt.firebaseapp.com",
+      projectId: "jachtseizoen-buurt",
+      storageBucket: "jachtseizoen-buurt.appspot.com",
+      messagingSenderId: "123456789012",
+      appId: "1:123456789012:web:abcdef1234567890"
+    };
 
     const DEFAULT_SETTINGS = {
       defaultHeadstartMinutes: 5,
@@ -1225,13 +1236,14 @@
       lastTriggeredPingCycle: -1,
       lastHandledBroadcastId: null,
       lastHandledProposalId: null,
+      lastHandledCaughtEventTimestamp: null,
       nearbyEscaperCandidate: null,
       pendingActionAfterCleanup: null,
       emptyRoomCleanupTimers: {},
       isStartingRound: false,
 
       init() {
-        const versionLabel = "Jachtseizoen Buurt Game v0.1.18";
+        const versionLabel = "Jachtseizoen Buurt Game v0.1.19";
         document.title = versionLabel;
         document.querySelectorAll('.app-version-footer').forEach(el => {
           el.innerText = versionLabel;
@@ -2389,6 +2401,16 @@
         }
         if (liveControls) liveControls.style.display = this.isLeader ? 'block' : 'none';
         if (stopBtn) stopBtn.style.display = this.isLeader ? 'block' : 'none';
+        this.updateHunterCaughtCounterUI();
+      },
+
+      updateHunterCaughtCounterUI() {
+        const textEl = document.getElementById('hunter-caught-count-text');
+        if (!textEl) return;
+        const allEsc = Object.values(this.escapersById);
+        const total = allEsc.length;
+        const caught = allEsc.filter(e => e.status === 'caught').length;
+        textEl.innerText = `${caught} van ${total} ${total === 1 ? 'vluchter' : 'vluchters'} gepakt`;
       },
 
       async startRoundFromLobby() {
@@ -2423,7 +2445,8 @@
           absoluteMaxEndsAt: absoluteMaxEnd,
           totalExtensionMinutes: 0,
           catchTimeline: [],
-          winner: null
+          winner: null,
+          lastCaughtEvent: null
         };
 
         this.cachedGameData = {
@@ -2509,18 +2532,20 @@
             targetNeeded = Math.min(totalEscapersCount, parseInt(s.targetEscapersCount) || 1);
           }
 
+          const caughtEvent = { at: Date.now(), escaperId: targetEscaper.id, playerName: targetEscaper.playerName, caughtByName: this.playerName };
+
           if (caughtCount >= targetNeeded) {
             t.update(roomRef, {
               phase: 'finished',
               winner: 'hunters',
               catchTimeline: timeline,
-              lastCaughtEvent: { at: Date.now(), playerName: targetEscaper.playerName, caughtByName: this.playerName }
+              lastCaughtEvent: caughtEvent
             });
             App.logEvent(App.currentRoomCode, `Jagers winnen! ${caughtCount}/${targetNeeded} vluchters zijn getikt.`);
           } else {
             t.update(roomRef, {
               catchTimeline: timeline,
-              lastCaughtEvent: { at: Date.now(), playerName: targetEscaper.playerName, caughtByName: this.playerName }
+              lastCaughtEvent: caughtEvent
             });
             App.logEvent(App.currentRoomCode, `${targetEscaper.playerName} getikt om ${catchTimeStr} (${caughtCount}/${targetNeeded} getikt).`);
           }
@@ -2546,7 +2571,8 @@
               winner: null,
               roundStartedAt: null,
               headstartEndsAt: null,
-              gameEndsAt: null
+              gameEndsAt: null,
+              lastCaughtEvent: null
             });
             await this.logEvent(this.currentRoomCode, `Kamer teruggezet naar lobby voor een nieuwe ronde.`);
           }
@@ -2681,7 +2707,20 @@
           if (bcast && bcast.id !== this.lastHandledBroadcastId) {
             this.lastHandledBroadcastId = bcast.id;
             SoundFx.alertTone();
+            const modalTitle = document.getElementById('broadcast-modal-title');
+            if (modalTitle) modalTitle.innerText = "📢 Bericht van de Spelleider";
             document.getElementById('broadcast-modal-text').innerText = bcast.text;
+            document.getElementById('broadcast-modal').classList.add('active');
+          }
+
+          // Melding voor iedereen als er een vluchter is gepakt
+          const caughtEvt = this.cachedGameData.lastCaughtEvent;
+          if (caughtEvt && caughtEvt.at && caughtEvt.at !== this.lastHandledCaughtEventTimestamp) {
+            this.lastHandledCaughtEventTimestamp = caughtEvt.at;
+            SoundFx.alertTone();
+            const modalTitle = document.getElementById('broadcast-modal-title');
+            if (modalTitle) modalTitle.innerText = "🚨 Vluchter Gepakt!";
+            document.getElementById('broadcast-modal-text').innerText = `🏃 ${caughtEvt.playerName} is getikt door ${caughtEvt.caughtByName}!`;
             document.getElementById('broadcast-modal').classList.add('active');
           }
 
@@ -2746,6 +2785,16 @@
           this.escapersById = nextMap;
           this.renderLobbyPlayers();
           this.onEscapersUpdated();
+
+          // Controleer of IK de getikte vluchter ben
+          if (this.myRole === 'escaper') {
+            const myStatus = this.escapersById[this.getPlayerDocId()]?.status;
+            if (myStatus === 'caught') {
+              this.cachedGameData = this.cachedGameData || {};
+              this.renderGameOverDetails(this.cachedGameData);
+              this.showScreen('screen-gameover');
+            }
+          }
         });
 
         this.huntersUnsubscribe = db.collection('games').doc(code).collection('hunters').onSnapshot(snap => {
@@ -2753,7 +2802,6 @@
           snap.forEach(doc => { nextHunters[doc.id] = { id: doc.id, ...doc.data() }; });
           this.huntersById = nextHunters;
           this.renderLobbyPlayers();
-          this.recalculateNearestHunterForEscaper();
           this.evaluateProximityCatch();
           if (this.myRole === 'escaper' && this.cachedGameData?.phase === 'headstart' && !this.canEscaperEnterCountdown()) {
             this.enterLobbyScreen();
@@ -2768,7 +2816,10 @@
         const descEl = document.getElementById('winner-desc');
         const detailsEl = document.getElementById('gameover-catch-details');
 
-        if (winner === 'hunters') {
+        if (this.myRole === 'escaper' && this.escapersById[this.getPlayerDocId()]?.status === 'caught') {
+          titleEl.innerText = "❌ Je Bent Gepakt!";
+          descEl.innerText = "Je code is ingevoerd door de jager. Jouw spel is hiermee afgelopen!";
+        } else if (winner === 'hunters') {
           titleEl.innerText = "🕵️ De Jagers Hebben Gewonnen!";
           descEl.innerText = "De jagers hebben het vereiste aantal vluchters getikt!";
         } else {
@@ -2792,11 +2843,11 @@
         if (this.myRole === 'hunter') {
           this.renderEscapersMapAndList();
           this.evaluateProximityCatch();
+          this.updateHunterCaughtCounterUI();
         }
-        this.recalculateNearestHunterForEscaper();
       },
 
-      recalculateNearestHunterForEscaper() {
+      calculateAndShowEscaperDistanceOnPing() {
         if (this.myRole !== 'escaper') return;
         const myId = this.getPlayerDocId();
         const me = this.escapersById[myId];
@@ -3072,6 +3123,8 @@
               time: Date.now()
             }, { merge: true });
           }
+          // Bereken afstand en toon op radar uitsluitend bij versturen locatie-ping!
+          this.calculateAndShowEscaperDistanceOnPing();
         };
 
         if (this.myLastKnownLat != null && this.myLastKnownLng != null) {
